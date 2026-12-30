@@ -163,7 +163,7 @@ Read [runtime](../design/0001-runtime.md), [OAuth](../design/0002-oauth-oidc.md)
 <!--docz:tasks:start-->
 #### Tasks
 
-- [ ] Inventory Docz's client metadata, consent, token, refresh and revocation behavior. Compare maintained engines and record an ADR.
+- [x] Inventory Docz's client metadata, consent, token, refresh and revocation behavior. Compare maintained engines and record an ADR. Inventory from source in [INV-0005](../investigation/0005-docz-issuer-inventory-clients-consent-tokens-refresh-and.md); comparison in [ADR-0002](../adr/0002-oauth-engine-for-the-optional-issuer.md), which is Proposed and awaits the owner's decision.
 - [ ] Implement the optional issuer adapter against test storage and host login callbacks. Test redirect rules, S256, scope narrowing, code replay, revocation, rotation and concurrent redemption.
 - [ ] Rehearse rollback with outstanding grants and retained signing keys. Require a security review before production issuance.
 
