@@ -1,13 +1,18 @@
 ---
 # yaml-language-server: $schema=https://www.schemastore.org/github-workflow.json
+name: Secret Scan
 on:
   push:
     branches:
       - main
   pull_request:
 
+permissions:
+  contents: read
+
 jobs:
-  test:
+  trufflehog:
+    name: TruffleHog
     runs-on: ubuntu-latest
     steps:
       - name: Checkout code

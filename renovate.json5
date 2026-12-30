@@ -6,4 +6,24 @@
     "github>donaldgifford/renovate-config:mise",
     "github>donaldgifford/renovate-config:ci",
   ],
+  packageRules: [
+    {
+      // go.mod's `go` line is the minimum consumers need (1.26.0, the MCP
+      // SDK's floor). Raising it forces every consumer to upgrade, so it
+      // only changes by hand. See ADR-0001's review triggers.
+      description: "Never bump the go directive automatically",
+      matchManagers: ["gomod"],
+      matchDepNames: ["go"],
+      matchDepTypes: ["golang"],
+      enabled: false,
+    },
+    {
+      // The development toolchain (mise.toml and go.mod's toolchain line)
+      // takes 1.26 patch releases only, so newer stdlib APIs cannot slip
+      // into a module the 1.26 consumers import.
+      description: "Hold the Go toolchain on the 1.26 line",
+      matchDepNames: ["go", "golang/go"],
+      allowedVersions: "<1.27.0",
+    },
+  ],
 }

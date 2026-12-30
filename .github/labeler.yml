@@ -36,14 +36,17 @@ repo:
       - any-glob-to-any-file: .yamllint.yml
       - any-glob-to-any-file: scripts/**.sh
 
-# Add 'feature' label to any PR where the head branch name starts with `feature` or has a `feature` section in the name
+# Branch-prefix labels. Branches are named <type>/<description>, with
+# feat, fix, chore, docs or bug as the type.
 feature:
-  - head-branch: ["^feature", "feature"]
+  - head-branch: ["^feat/", "^feature/"]
 fix:
-  - head-branch: ["^fix", "fix"]
+  - head-branch: ["^fix/"]
+bug:
+  - head-branch: ["^bug/"]
 chore:
-  - head-branch: ["^chore", "chore"]
+  - head-branch: ["^chore/"]
 docs:
-  - head-branch: ["^docs", "docs"]
+  - head-branch: ["^docs/"]
 security:
-  - head-branch: ["^security", "security"]
+  - head-branch: ["^security/"]
