@@ -23,6 +23,7 @@ created: 2026-12-30
   - [SDK release](#sdk-release)
   - [Protocol revision](#protocol-revision)
   - [Reference revisions](#reference-revisions)
+  - [SDK-only baseline](#sdk-only-baseline)
   - [Repository and CI](#repository-and-ci)
 - [Conclusion](#conclusion)
 - [Recommendation](#recommendation)
@@ -118,6 +119,19 @@ Docz is on v1.8.0, so its captured behavior predates the v1.9.0 changes above. C
 | donaldgifford/boop | `0bee40ea778b052554d0a2c532ad307e4779451b` | 2026-12-30 |
 | donaldgifford/lore | `217d5f2fde8f0abf6eaf50ab84777cda9bcf8164` | 2026-12-20 |
 | donaldgifford/mcp-go-gen | `cef525ee6d9b3a59eabe18331b150e1fb14e5b75` | 2026-04-26 |
+
+### SDK-only baseline
+
+`internal/sdkbaseline` runs a stateless Streamable HTTP server with one typed tool and a disposable SDK client, with no MCPKit code in the path. Observed with v1.9.1:
+
+| Case | Result | Handler calls |
+| ---- | ------ | ------------- |
+| Valid `echo` call | Structured content `{"echo": "hello"}` | 1 |
+| Missing required argument | Tool result with `isError` set, no JSON-RPC error | 0 |
+| Wrong argument type | Tool result with `isError` set, no JSON-RPC error | 0 |
+| Unknown tool name | JSON-RPC error `-32602`, HTTP 400 | 0 |
+
+This differs from the failure contract in [DESIGN-0001](../design/0001-runtime.md), which expects malformed arguments to be an SDK protocol error. The SDK rejects them before the handler runs, so the zero-backend-call requirement holds, but the client sees a tool error. Only an unknown tool name is a protocol error.
 
 ### Repository and CI
 
