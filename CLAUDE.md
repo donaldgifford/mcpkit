@@ -21,8 +21,8 @@ links the five designs.
 
 ## Layout
 
-Target layout from ADR-0001. Only `doc.go`, `cmd/mcpkit/` and `internal/` exist
-today; create the rest as IMPL-0001 phases need them.
+Target layout from ADR-0001. Create packages as IMPL-0001 phases need them; not
+all of these exist yet.
 
 ```text
 *.go              # root package mcpkit: registry, policy dispatch, HTTP construction
@@ -33,6 +33,7 @@ telemetry/        # optional observers
 mcptest/          # test clients and fixtures
 cmd/mcpkit/       # CLI main package: keep thin
 internal/gen/     # HCL, operation selection, emission
+internal/sdkbaseline/  # SDK-only tests: rerun after an SDK upgrade
 examples/         # small compilable consumers of the public API
 docs/             # docz documents: rfc, adr, design, impl, investigation
 ```

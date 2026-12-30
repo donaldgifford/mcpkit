@@ -8,6 +8,13 @@ this project adheres to [Semantic Versioning](https://semver.org/).
 ### Documentation
 
 - Import the MCPKit proposal as docz documents
+- *(impl)* Record the Phase 0 baseline in INV-0001
+- *(impl)* Record Docz reference behavior in INV-0002
+- Note the SDK baseline package after Phase 0
+
+### Testing
+
+- *(sdkbaseline)* Add an SDK-only stateless server and client
 
 ### Miscellaneous Tasks
 
