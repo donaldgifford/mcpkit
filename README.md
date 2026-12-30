@@ -5,9 +5,11 @@ for Go services, with reusable OAuth resource protection and a CLI that
 generates typed tool bindings from an OpenAPI contract.
 
 > **Status:** early. The runtime and OAuth resource protection exist for
-> read-only tools and resources, and are exercised by an example with synthetic
-> data. The API is provisional, the generator is not built yet, and nothing has
-> been verified against a real identity provider.
+> read-only tools and resources, with optional Prometheus and OpenTelemetry
+> observers. They are exercised by examples with synthetic data and by a trial
+> against a disposable local Keycloak. The API is provisional, the generator is
+> not built yet, and nothing has been verified against a production identity
+> provider or a real MCP client.
 
 ## Try it
 
@@ -18,7 +20,8 @@ go run ./examples/readers/cmd/readers
 This starts two MCP resources and a disposable issuer in one process, makes the
 calls a client would make, and prints which were served and which were refused.
 [`examples/readers`](examples/readers) is the code behind it and the place to
-see the API in use.
+see the API in use. [`examples/doczshape`](examples/doczshape) shows a host
+moving from the SDK to mcpkit while keeping its own token verification.
 
 ## What it will provide
 

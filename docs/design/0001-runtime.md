@@ -24,6 +24,7 @@ created: 2026-12-30
 - [API / Interface Changes](#api--interface-changes)
   - [Proposed Go API](#proposed-go-api)
   - [As built in Phase 1](#as-built-in-phase-1)
+  - [As built in Phase 2](#as-built-in-phase-2)
 - [Data Model](#data-model)
 - [Testing Strategy](#testing-strategy)
 - [Migration / Rollout Plan](#migration--rollout-plan)
@@ -148,7 +149,16 @@ The first implementation differs from the failure contract in three places. Each
 
 The verified principal can be bound to a request only by code inside this module. A host supplies an `identity.Authorizer` and reads the principal with `identity.FromContext`.
 
-Budgets, the 429 row, response size limits and telemetry are not built yet. They are Phase 2 work.
+### As built in Phase 2
+
+- Budgets are injected. `HTTPConfig.PreAuthLimiter` runs before the credential check and `HTTPConfig.PrincipalLimiter` after it, with the verified principal in the request context. A refused request is answered 429, with `Retry-After` when the limiter gives a wait, and reaches neither the SDK nor a handler. MCPKit ships no limiter of its own.
+- A handler reports failure with `NotFound`, `Invalid` or `Unavailable`. Anything else is an opaque failure with the audit event ID.
+- An operation limited to caller kinds is registered on a separate SDK server per kind, so no listing is filtered per request. Listings are then private and immediately stale. A catalog with no such operation carries `RegistryOptions.CatalogTTL` and may be cached by anyone. Resource contents are always private and immediately stale.
+- One `Observer` hook receives each stage of a request. `telemetry/prom` and `telemetry/oteltrace` implement it. The root package links neither library.
+- A tool has a title, read-only and idempotent hints set from its effect, and an optional closed-world hint. An output may supply its own text block with `ResultTexter`.
+- `resource.Config.Verifier` puts a host's own token verification behind the challenge, the metadata and the scope gate.
+
+Response size limits are not built.
 
 <!--docz:api-changes:end-->
 
@@ -174,6 +184,8 @@ The failure contract above is the test surface for this design: each row needs a
 Preserve list_repos, list_docs, get_doc, search_docs, get_impl_progress and get_page. Compare text and structured output against the existing DTOs. Exercise docz:// resource reads for each built-in type and the generic template. Preserve search-unavailable behavior. The existing one-hour discovery hint is appropriate only for a fixed catalog. Use zero freshness for caller-dependent listings and document reads until cache isolation is proven.
 
 Retain the host switch MCP_ENABLED. Compare route behavior with it off, with the old handler and with the new handler. Use a startup choice between implementations and a single route. Roll back by selecting the old handler while retaining the same issuer, audience, keys and state.
+
+`examples/doczshape` does this against a reconstruction of Docz written from its source. [INV-0003](../investigation/0003-docz-shaped-fixture-sdk-direct-and-mcpkit-handlers-compared.md) lists what matched, the intended differences and what was not compared. A comparison with a running Docz is still to do.
 
 <!--docz:rollout:end-->
 

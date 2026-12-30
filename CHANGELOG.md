@@ -9,6 +9,9 @@ this project adheres to [Semantic Versioning](https://semver.org/).
 
 - Add identity, resource protection, registry and HTTP endpoints
 - *(examples)* Mount two reader resources behind one issuer
+- Add telemetry, limiters, typed errors and per-kind catalogs
+- *(examples)* Add a Docz-shaped fixture behind a host verifier adapter
+- *(oauth)* Add a Keycloak token profile and a live trial
 
 ### Documentation
 
@@ -17,6 +20,7 @@ this project adheres to [Semantic Versioning](https://semver.org/).
 - *(impl)* Record Docz reference behavior in INV-0002
 - Note the SDK baseline package after Phase 0
 - Describe the runtime as built after Phase 1
+- Describe the runtime as built after Phase 2
 
 ### Testing
 
