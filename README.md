@@ -24,6 +24,8 @@ calls a client would make, and prints which were served and which were refused.
 [`examples/readers`](examples/readers) is the code behind it and the place to
 see the API in use. [`examples/doczshape`](examples/doczshape) shows a host
 moving from the SDK to mcpkit while keeping its own token verification.
+[`examples/lore`](examples/lore) gives a person's agent and a service agent
+different catalogs under the host's own policy.
 
 ## Generate bindings
 
