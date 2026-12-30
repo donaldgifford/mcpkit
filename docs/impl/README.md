@@ -34,5 +34,6 @@ docz create impl "Your Implementation Title"
 <!-- markdownlint-disable MD013 -->
 | ID | Title | Status | Date | Author | Link |
 | --- | --- | --- | --- | --- | --- |
+| IMPL-0001 | MCPKit implementation order | Draft | 2026-12-30 | Donald Gifford | [0001-delivery.md](0001-delivery.md) |
 <!-- markdownlint-restore -->
 <!-- END DOCZ AUTO-GENERATED -->

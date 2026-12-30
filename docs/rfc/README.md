@@ -35,5 +35,6 @@ docz create rfc "Your RFC Title"
 <!-- markdownlint-disable MD013 -->
 | ID | Title | Status | Date | Author | Link |
 | --- | --- | --- | --- | --- | --- |
+| RFC-0001 | MCPKit | Draft | 2026-12-30 | Donald Gifford | [0001-mcpkit.md](0001-mcpkit.md) |
 <!-- markdownlint-restore -->
 <!-- END DOCZ AUTO-GENERATED -->

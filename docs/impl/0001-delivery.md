@@ -1,0 +1,312 @@
+---
+id: IMPL-0001
+title: "MCPKit implementation order"
+status: Draft
+author: Donald Gifford
+created: 2026-12-30
+---
+
+<!-- markdownlint-disable-file MD024 MD025 MD041 -->
+
+# IMPL-0001: MCPKit implementation order
+
+<!--toc:start-->
+<!-- markdownlint-capture -->
+<!-- markdownlint-disable MD013 -->
+- [Objective](#objective)
+- [Scope](#scope)
+  - [In Scope](#in-scope)
+  - [Out of Scope](#out-of-scope)
+- [Implementation Phases](#implementation-phases)
+  - [Phase 0: Establish the baseline](#phase-0-establish-the-baseline)
+    - [Tasks](#tasks)
+    - [Success Criteria](#success-criteria)
+  - [Phase 1: Protect the first reader](#phase-1-protect-the-first-reader)
+    - [Tasks](#tasks-1)
+    - [Success Criteria](#success-criteria-1)
+  - [Phase 2: Docz compatibility and external OIDC](#phase-2-docz-compatibility-and-external-oidc)
+    - [Tasks](#tasks-2)
+    - [Success Criteria](#success-criteria-2)
+  - [Phase 3: Reusable authorization server](#phase-3-reusable-authorization-server)
+    - [Tasks](#tasks-3)
+    - [Success Criteria](#success-criteria-3)
+  - [Phase 4: Generator and Repo Guardian](#phase-4-generator-and-repo-guardian)
+    - [Tasks](#tasks-4)
+    - [Success Criteria](#success-criteria-4)
+  - [Phase 5: Second consumers](#phase-5-second-consumers)
+    - [Tasks](#tasks-5)
+    - [Success Criteria](#success-criteria-5)
+  - [Phase 6: Workload proof](#phase-6-workload-proof)
+    - [Tasks](#tasks-6)
+    - [Success Criteria](#success-criteria-6)
+- [File Changes](#file-changes)
+- [Testing Plan](#testing-plan)
+- [Dependencies](#dependencies)
+- [References](#references)
+<!-- markdownlint-restore -->
+<!--toc:end-->
+
+<!--docz:objective:start-->
+## Objective
+
+Each phase should leave a runnable example and a reviewable change. The numbered order is the default. Issuer extraction is independent of generator work once resource protection passes. An unavailable external environment blocks its own verification only.
+
+**Implements:** [RFC-0001](../rfc/0001-mcpkit.md) and [ADR-0001](../adr/0001-repository-and-sdk.md)
+
+<!--docz:objective:end-->
+
+<!--docz:scope:start-->
+## Scope
+
+<!--docz:in-scope:start-->
+### In Scope
+
+- The module baseline, an SDK-only test server and recorded Docz reference behavior
+- Resource protection for two test resources that share one disposable issuer
+- A Docz-shaped compatibility fixture and a disposable Keycloak trial
+- The optional issuer adapter against test storage
+- The generator, with Repo Guardian, Boop and Lore fixtures
+- A workload identity proof in an isolated environment
+
+<!--docz:in-scope:end-->
+
+<!--docz:out-of-scope:start-->
+### Out of Scope
+
+- Changes to consumer repositories. Keep them separate.
+- The actual Docz migration, which is authorized and reviewed separately
+- Production credentials and production issuance, which needs a security review first
+- Write effects, until host policy and recovery are tested
+
+<!--docz:out-of-scope:end-->
+<!--docz:scope:end-->
+
+## Implementation Phases
+
+A phase is complete when all its tasks are checked off and its success criteria are met. Check a task only for a verified result.
+
+<!--docz:phase:start-->
+### Phase 0: Establish the baseline
+
+<!--docz:tasks:start-->
+#### Tasks
+
+- [ ] Inspect local instructions, existing module files and CI. Choose a Go version compatible with the first consumers. Record exact source revisions and stable SDK release notes.
+- [ ] Create a root module and CI checks if absent. Add an SDK-only stateless test server and a disposable client. Demonstrate one successful call and one invalid input.
+- [ ] Record Docz's existing protocol, OAuth routes, six tool schemas and resource templates from source or captured synthetic fixtures. Mark unverified behavior explicitly.
+
+<!--docz:tasks:end-->
+
+<!--docz:criteria:start-->
+#### Success Criteria
+
+- A clean checkout can run the baseline without credentials.
+- Keep consumer changes separate.
+
+<!--docz:criteria:end-->
+<!--docz:phase:end-->
+
+---
+
+<!--docz:phase:start-->
+### Phase 1: Protect the first reader
+
+Read [runtime](../design/0001-runtime.md), [OAuth](../design/0002-oauth-oidc.md) and [verification](../design/0005-verification.md).
+
+<!--docz:tasks:start-->
+#### Tasks
+
+- [ ] Implement minimal identity, registry, HTTP construction, metadata, bearer verification, read-only policy and audit hooks.
+- [ ] Mount two test resources under distinct canonical URLs. Share one disposable issuer and configure separate permissions. Include a handwritten scoped tool and one resource read.
+- [ ] Exercise discovery, audience rejection, ID token rejection, missing scope, hidden objects, cancellation and redaction. Add an executable example with synthetic data.
+
+<!--docz:tasks:end-->
+
+<!--docz:criteria:start-->
+#### Success Criteria
+
+- The access matrix passes under concurrency and rejected calls never reach storage.
+- This is the first useful implementation milestone.
+
+<!--docz:criteria:end-->
+<!--docz:phase:end-->
+
+---
+
+<!--docz:phase:start-->
+### Phase 2: Docz compatibility and external OIDC
+
+<!--docz:tasks:start-->
+#### Tasks
+
+- [ ] Implement telemetry, shared limiter injection, typed errors and fixed versus caller-dependent catalog rules.
+- [ ] Build a Docz-shaped fixture. Compare old and new HTTP behavior. Keep the existing issuer behind a host verifier adapter.
+- [ ] Run a disposable Keycloak trial for service credentials and interactive authorization separately. Record resource indicator and client registration results.
+
+<!--docz:tasks:end-->
+
+<!--docz:criteria:start-->
+#### Success Criteria
+
+- Local parity is demonstrated.
+- Label live interoperability pending if no environment is available.
+- Authorize and review an actual Docz migration separately.
+
+<!--docz:criteria:end-->
+<!--docz:phase:end-->
+
+---
+
+<!--docz:phase:start-->
+### Phase 3: Reusable authorization server
+
+<!--docz:tasks:start-->
+#### Tasks
+
+- [ ] Inventory Docz's client metadata, consent, token, refresh and revocation behavior. Compare maintained engines and record an ADR.
+- [ ] Implement the optional issuer adapter against test storage and host login callbacks. Test redirect rules, S256, scope narrowing, code replay, revocation, rotation and concurrent redemption.
+- [ ] Rehearse rollback with outstanding grants and retained signing keys. Require a security review before production issuance.
+
+<!--docz:tasks:end-->
+
+<!--docz:criteria:start-->
+#### Success Criteria
+
+- The browser fixture works across two instances with shared state.
+- Do not block Phase 4 on an engine decision.
+
+<!--docz:criteria:end-->
+<!--docz:phase:end-->
+
+---
+
+<!--docz:phase:start-->
+### Phase 4: Generator and Repo Guardian
+
+Read [generator](../design/0004-generator.md).
+
+<!--docz:tasks:start-->
+#### Tasks
+
+- [ ] Implement validate, generate and check. Start with getSummary, then listRepositoryControls.
+- [ ] Add golden files, negative cases and a compiled consuming fixture. Use a scoped service fake with a call counter and distinct results.
+- [ ] Validate a second generation produces no diff and a newly added REST endpoint stays hidden.
+
+<!--docz:tasks:end-->
+
+<!--docz:criteria:start-->
+#### Success Criteria
+
+- The official client receives real adapter data and a missing adapter fails visibly.
+
+<!--docz:criteria:end-->
+<!--docz:phase:end-->
+
+---
+
+<!--docz:phase:start-->
+### Phase 5: Second consumers
+
+<!--docz:tasks:start-->
+#### Tasks
+
+- [ ] Add Boop listFindings and getRepositorySecurity fixtures. Verify existing generated model reuse where practical.
+- [ ] Add separate Lore person and service catalogs following [policy](../design/0003-policy-and-workloads.md). Use proposal fixtures only.
+- [ ] Record SPT readiness and verify the correct Bros repository before scoping either integration.
+
+<!--docz:tasks:end-->
+
+<!--docz:criteria:start-->
+#### Success Criteria
+
+- The runtime requires no consumer-specific imports.
+- Publish a compatibility report before tagging a candidate.
+
+<!--docz:criteria:end-->
+<!--docz:phase:end-->
+
+---
+
+<!--docz:phase:start-->
+### Phase 6: Workload proof
+
+<!--docz:tasks:start-->
+#### Tasks
+
+- [ ] Verify two SPIFFE identities in an isolated environment and document where TLS terminates.
+- [ ] Bind an OAuth grant to one workload. Prove the other workload is denied with the same token. Test expiry, revocation and identity rotation.
+- [ ] Evaluate broker and authzd integration only after proof. Keep writes off until host policy and recovery are tested.
+
+<!--docz:tasks:end-->
+
+<!--docz:criteria:start-->
+#### Success Criteria
+
+- Evidence identifies the actual requesting workload and loss of that evidence fails closed.
+
+<!--docz:criteria:end-->
+<!--docz:phase:end-->
+
+---
+
+<!--docz:file-changes:start-->
+## File Changes
+
+Paths follow the dependency table in [ADR-0001](../adr/0001-repository-and-sdk.md). Exact files are decided in each phase.
+
+| File | Action | Phase | Description |
+| ---- | ------ | ----- | ----------- |
+| go.mod, CI | Modify | 0 | SDK pin and baseline checks |
+| root package | Create | 1 | Registry, policy dispatch, HTTP construction |
+| identity/ | Create | 1 | Verified caller and authorization contracts |
+| oauth/resource/ | Create | 1 | Metadata, challenge, token verification |
+| mcptest/ | Create | 1 | Disposable issuer and test clients |
+| examples/ | Create | 1 | Executable example with synthetic data |
+| telemetry/ | Create | 2 | Optional observers |
+| oauth/issuer/ | Create | 3 | Optional authorization server integration |
+| cmd/mcpkit/, internal/gen/ | Create | 4 | CLI, HCL, operation selection, emission |
+
+<!--docz:file-changes:end-->
+
+<!--docz:testing:start-->
+## Testing Plan
+
+[DESIGN-0005](../design/0005-verification.md) defines the fixtures and the access matrix. Run these once the module exists, and record any check that is unavailable:
+
+```sh
+go version
+go list -m all
+go test ./...
+go test -race ./...
+go vet ./...
+git diff --check
+git status --short
+```
+
+At Phase 4 add generated fixture compilation and a second generation with a byte-for-byte comparison. A successful build alone cannot detect a no-op handler.
+
+<!--docz:testing:end-->
+
+<!--docz:dependencies:start-->
+## Dependencies
+
+- The official MCP Go SDK. The review baseline is v1.9.1 with protocol 2026-07-28. Verify current stable releases before pinning.
+- A Go version compatible with the first consumers.
+- Reference sources: Docz, Repo Guardian, Boop and Lore. Record the commit used for each fixture.
+- A disposable Keycloak realm for Phase 2. Its absence blocks only the live interoperability result.
+- An isolated SPIRE environment for Phase 6.
+
+<!--docz:dependencies:end-->
+
+<!--docz:references:start-->
+## References
+
+- [RFC-0001](../rfc/0001-mcpkit.md) and [ADR-0001](../adr/0001-repository-and-sdk.md)
+- [DESIGN-0001](../design/0001-runtime.md): runtime
+- [DESIGN-0002](../design/0002-oauth-oidc.md): OAuth
+- [DESIGN-0003](../design/0003-policy-and-workloads.md): policy and workloads
+- [DESIGN-0004](../design/0004-generator.md): generator
+- [DESIGN-0005](../design/0005-verification.md): verification
+- [Agent handoff](../../MCPKIT-HANDOFF.md)
+
+<!--docz:references:end-->

@@ -33,5 +33,6 @@ docz create adr "Your ADR Title"
 <!-- markdownlint-disable MD013 -->
 | ID | Title | Status | Date | Author | Link |
 | --- | --- | --- | --- | --- | --- |
+| ADR-0001 | Keep the runtime and generator in one Go module | Proposed | 2026-12-30 | Donald Gifford | [0001-repository-and-sdk.md](0001-repository-and-sdk.md) |
 <!-- markdownlint-restore -->
 <!-- END DOCZ AUTO-GENERATED -->
