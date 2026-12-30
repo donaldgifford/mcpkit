@@ -16,5 +16,6 @@ Design docs, plans, and implementation docs can reference investigations by ID
 | ID | Title | Status | Date | Author | Link |
 | --- | --- | --- | --- | --- | --- |
 | INV-0001 | Phase 0 baseline: toolchain, SDK and reference revisions | Concluded | 2026-12-30 | Donald Gifford | [0001-phase-0-baseline-toolchain-sdk-and-reference-revisions.md](0001-phase-0-baseline-toolchain-sdk-and-reference-revisions.md) |
+| INV-0002 | Docz reference behavior: protocol, OAuth routes, tools and resources | Concluded | 2026-12-30 | Donald Gifford | [0002-docz-reference-behavior-protocol-oauth-routes-tools-and.md](0002-docz-reference-behavior-protocol-oauth-routes-tools-and.md) |
 <!-- markdownlint-restore -->
 <!-- END DOCZ AUTO-GENERATED -->
