@@ -89,18 +89,23 @@ func operationIDs(t *testing.T, contract []byte) []string {
 	t.Helper()
 
 	var doc struct {
-		Paths map[string]map[string]struct {
-			OperationID string `yaml:"operationId"`
-		} `yaml:"paths"`
+		Paths yaml.Node `yaml:"paths"`
 	}
 	if err := yaml.Unmarshal(contract, &doc); err != nil {
-		t.Fatalf("the negative contract is not YAML: %v", err)
+		t.Fatalf("the contract is not YAML: %v", err)
 	}
 
+	// A mapping node holds its keys and values in turn. A path item also
+	// holds things that are not operations, such as a parameter list, so
+	// each value is looked at before it is decoded.
 	var ids []string
-	for _, item := range doc.Paths {
-		for _, op := range item {
-			if op.OperationID != "" {
+	for i := 1; i < len(doc.Paths.Content); i += 2 {
+		item := doc.Paths.Content[i]
+		for j := 1; j < len(item.Content); j += 2 {
+			var op struct {
+				OperationID string `yaml:"operationId"`
+			}
+			if node := item.Content[j]; node.Kind == yaml.MappingNode && node.Decode(&op) == nil && op.OperationID != "" {
 				ids = append(ids, op.OperationID)
 			}
 		}
