@@ -91,7 +91,7 @@ A phase is complete when all its tasks are checked off and its success criteria 
 <!--docz:tasks:start-->
 #### Tasks
 
-- [ ] Inspect local instructions, existing module files and CI. Choose a Go version compatible with the first consumers. Record exact source revisions and stable SDK release notes.
+- [x] Inspect local instructions, existing module files and CI. Choose a Go version compatible with the first consumers. Record exact source revisions and stable SDK release notes. Recorded in [INV-0001](../investigation/0001-phase-0-baseline-toolchain-sdk-and-reference-revisions.md).
 - [ ] Create a root module and CI checks if absent. Add an SDK-only stateless test server and a disposable client. Demonstrate one successful call and one invalid input.
 - [ ] Record Docz's existing protocol, OAuth routes, six tool schemas and resource templates from source or captured synthetic fixtures. Mark unverified behavior explicitly.
 

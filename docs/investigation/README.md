@@ -15,5 +15,6 @@ Design docs, plans, and implementation docs can reference investigations by ID
 <!-- markdownlint-disable MD013 -->
 | ID | Title | Status | Date | Author | Link |
 | --- | --- | --- | --- | --- | --- |
+| INV-0001 | Phase 0 baseline: toolchain, SDK and reference revisions | Concluded | 2026-12-30 | Donald Gifford | [0001-phase-0-baseline-toolchain-sdk-and-reference-revisions.md](0001-phase-0-baseline-toolchain-sdk-and-reference-revisions.md) |
 <!-- markdownlint-restore -->
 <!-- END DOCZ AUTO-GENERATED -->
