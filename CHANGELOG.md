@@ -12,6 +12,7 @@ this project adheres to [Semantic Versioning](https://semver.org/).
 - Add telemetry, limiters, typed errors and per-kind catalogs
 - *(examples)* Add a Docz-shaped fixture behind a host verifier adapter
 - *(oauth)* Add a Keycloak token profile and a live trial
+- *(gen)* Add mcpkit validate, generate and check
 
 ### Documentation
 
@@ -23,11 +24,14 @@ this project adheres to [Semantic Versioning](https://semver.org/).
 - Describe the runtime as built after Phase 2
 - *(adr)* Inventory Docz's issuer and compare OAuth engines
 - *(impl)* Defer the issuer adapter until the engine is chosen
+- Record the generator as built and close Phase 4
 
 ### Testing
 
 - *(sdkbaseline)* Add an SDK-only stateless server and client
 - *(examples)* Add the access matrix and a runnable example
+- *(gen)* Add golden bindings, negative cases and a consuming host
+- *(gen)* Show that generation is stable and additions stay hidden
 
 ### Miscellaneous Tasks
 

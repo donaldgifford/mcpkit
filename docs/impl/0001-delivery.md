@@ -197,7 +197,7 @@ Read [generator](../design/0004-generator.md).
 <!--docz:criteria:start-->
 #### Success Criteria
 
-- The official client receives real adapter data and a missing adapter fails visibly.
+- The official client receives real adapter data and a missing adapter fails visibly. **Met locally, synthetic.** In `examples/guardian` the official client's results are the in-memory fleet's own records, per caller, through the generated bindings. A host mounted without an adapter fails at startup with the generated package's error and serves nothing. Nothing was run against Repo Guardian itself.
 
 <!--docz:criteria:end-->
 <!--docz:phase:end-->

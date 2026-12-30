@@ -21,6 +21,7 @@ created: 2026-12-30
   - [Prior art](#prior-art)
 - [Detailed Design](#detailed-design)
   - [Pipeline](#pipeline)
+  - [As built in Phase 4](#as-built-in-phase-4)
 - [API / Interface Changes](#api--interface-changes)
   - [First input](#first-input)
   - [Generated boundary](#generated-boundary)
@@ -92,6 +93,19 @@ Use [mcp-go-gen](https://github.com/donaldgifford/mcp-go-gen) as a reference.
 4. Preserve integer widths, booleans, array element types and optional values. Distinguish absent from zero. Support nullable only with an explicit representation or reject with a source location. Require an explicit mapping for multiple successful representations. Allow a host type mapping to existing oapi-codegen models after compatibility tests.
 5. Generate bindings.gen.go, register.gen.go and contract.gen_test.go. Format with go/format. Sort stable keys, omit timestamps and absolute paths. Stage and validate before replacing owned outputs. Detect hand-edited generated files and report conflicts. Never rewrite main.go or application-owned handlers.
 6. Compile a consuming package and call a tool through the official client. Assert the adapter was invoked once with the authenticated context and exact typed values. Compare the returned structured data against the expected fixture.
+
+### As built in Phase 4
+
+This records where the first implementation differs from the sketch above or settles something it left open. The supported shapes are listed in the `internal/gen` package documentation.
+
+- The binding file is read with `hashicorp/hcl` and `gohcl` directly, with no evaluation context, so variables and functions are errors. hclkit was evaluated and not used: its `go` directive is above this module's floor, and its loader adds evaluation contexts and merging that format 1 forbids.
+- The contract is read by a small reader in `internal/gen/openapi` that keeps line and column for every finding. It accepts OpenAPI 3.1 with local references only and reads only the schemas a selected operation reaches, so an unsupported shape elsewhere in the contract is not a finding.
+- Both Repo Guardian operations go past the first subset. Following the rollout rule, three shapes got an explicit Go form and regression fixtures: a nullable value is a pointer, a choice between objects in a response is `map[string]any`, and an untyped value in a response is `any`. Every other choice between schemas is rejected with its location. An optional `any` that is null is omitted from the output, because Go cannot tell the two apart there.
+- The names are `<Tool>Input` and `<Tool>Output`, not the shorter names in the sketch below. When a response is a named component the output is an alias of that component's type, so two tools returning the same component share one Go type.
+- Bounds, lengths, patterns, enums and item counts on inputs are enforced by a generated `validate` method before the adapter is called, and are stated in the field descriptions. The model-facing schema carries them only as text. A constraint the generator cannot enforce on an input is rejected.
+- Each generated file carries a checksum of its own content. `check` and `generate` use it to tell stale output from hand-edited output and from a file the generator did not write. `generate` refuses to replace the last two (the first only without `-force`) and writes nothing when any file is refused. A formatter that rewrites a generated file makes it read as edited.
+- All file access goes through one `os.Root` at the project root, so a source or output path that leaves it, including through a symlink, is refused.
+- Service methods take their input by value. A host that lints for large parameters needs an exclusion for generated signatures.
 
 <!--docz:detailed-design:end-->
 
@@ -169,9 +183,10 @@ Test [Repo Guardian](https://github.com/donaldgifford/repo-guardian/blob/HEAD/ap
 <!--docz:open-questions:start-->
 ## Open Questions
 
-- Is hclkit sufficient, or is another parser abstraction needed?
-- How is nullable represented, or is it rejected in format 1?
-- Can a host type mapping reuse existing oapi-codegen models once compatibility tests exist?
+- Is hclkit sufficient, or is another parser abstraction needed? **Answered in Phase 4:** neither. `hashicorp/hcl` with `gohcl` is enough, and hclkit would raise the module's Go floor.
+- How is nullable represented, or is it rejected in format 1? **Answered in Phase 4:** as a pointer, or as the nil value of a list, map or `any`.
+- Can a host type mapping reuse existing oapi-codegen models once compatibility tests exist? Still open. Nothing in Phase 4 maps to host types.
+- Should a choice between objects stay `map[string]any`, or get a typed form? Phase 4 chose the map so `listRepositoryControls` could generate. The owner has not reviewed that choice.
 
 <!--docz:open-questions:end-->
 

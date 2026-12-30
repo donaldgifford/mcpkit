@@ -7,9 +7,11 @@ generates typed tool bindings from an OpenAPI contract.
 > **Status:** early. The runtime and OAuth resource protection exist for
 > read-only tools and resources, with optional Prometheus and OpenTelemetry
 > observers. They are exercised by examples with synthetic data and by a trial
-> against a disposable local Keycloak. The API is provisional, the generator is
-> not built yet, and nothing has been verified against a production identity
-> provider or a real MCP client.
+> against a disposable local Keycloak. The generator writes bindings for
+> selected read-only GET operations and is exercised on a copy of one real
+> contract. The API is provisional, the optional issuer integration is not
+> built, and nothing has been verified against a production identity provider or
+> a real MCP client.
 
 ## Try it
 
@@ -22,6 +24,22 @@ calls a client would make, and prints which were served and which were refused.
 [`examples/readers`](examples/readers) is the code behind it and the place to
 see the API in use. [`examples/doczshape`](examples/doczshape) shows a host
 moving from the SDK to mcpkit while keeping its own token verification.
+
+## Generate bindings
+
+```bash
+go run ./cmd/mcpkit validate examples/guardian/mcpkit.hcl
+go run ./cmd/mcpkit generate examples/guardian/mcpkit.hcl
+go run ./cmd/mcpkit check examples/guardian/mcpkit.hcl
+```
+
+A binding file names an OpenAPI 3.1 contract and the operations to expose as
+tools. `generate` writes a `Service` interface for the host to implement, a
+`Register` function and a contract test. `check` exits 1 when the committed
+output is out of date or was edited by hand. An operation the binding file does
+not select produces nothing. [`examples/guardian`](examples/guardian) is a host
+built on generated bindings, and `internal/gen`'s package documentation lists
+the contract shapes format 1 accepts.
 
 ## What it will provide
 
