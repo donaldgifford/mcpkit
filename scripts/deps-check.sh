@@ -7,6 +7,7 @@
 #   - Only the telemetry packages depend on a telemetry vendor.
 #   - No runtime package depends on the CLI, the generator or the HCL
 #     parser the generator reads binding files with.
+#   - No runtime package depends on an example or on a consumer's module.
 
 set -euo pipefail
 
@@ -14,6 +15,10 @@ readonly MODULE="github.com/donaldgifford/mcpkit"
 
 # Every package a host can import.
 readonly RUNTIME_PACKAGES=(. ./identity/... ./oauth/... ./mcptest/... ./telemetry/...)
+
+# The services this module is built for. None may be linked by a host that
+# imports the runtime.
+readonly CONSUMERS='github.com/donaldgifford/(docz|repo-guardian|boop|lore|spt)(/|$)'
 
 # Vendor telemetry libraries. Only ./telemetry/... may link them.
 readonly TELEMETRY_VENDORS='github.com/prometheus/|go\.opentelemetry\.io/'
@@ -44,7 +49,7 @@ report "only the telemetry packages may depend on:" "$(
 
 runtime_deps="$(go list -deps "${RUNTIME_PACKAGES[@]}")"
 report "runtime packages must not depend on:" "$(
-  grep -E "hashicorp/hcl|^${MODULE}/(cmd|internal/gen)(/|$)" <<<"${runtime_deps}" || true
+  grep -E "hashicorp/hcl|^${MODULE}/(cmd|internal/gen|examples)(/|$)|^${CONSUMERS}" <<<"${runtime_deps}" || true
 )"
 
 if [[ "${status}" -eq 0 ]]; then

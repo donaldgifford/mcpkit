@@ -185,7 +185,7 @@ Test [Repo Guardian](https://github.com/donaldgifford/repo-guardian/blob/HEAD/ap
 
 - Is hclkit sufficient, or is another parser abstraction needed? **Answered in Phase 4:** neither. `hashicorp/hcl` with `gohcl` is enough, and hclkit would raise the module's Go floor.
 - How is nullable represented, or is it rejected in format 1? **Answered in Phase 4:** as a pointer, or as the nil value of a list, map or `any`.
-- Can a host type mapping reuse existing oapi-codegen models once compatibility tests exist? Still open. Nothing in Phase 4 maps to host types.
+- Can a host type mapping reuse existing oapi-codegen models once compatibility tests exist? Still open. Nothing maps to host types. The Boop fixture in Phase 5 shows what a host writes without it: its oapi-codegen models describe the same JSON and are different Go types, so the adapter maps them field by field.
 - Should a choice between objects stay `map[string]any`, or get a typed form? Phase 4 chose the map so `listRepositoryControls` could generate. The owner has not reviewed that choice.
 
 <!--docz:open-questions:end-->

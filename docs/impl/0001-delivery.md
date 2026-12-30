@@ -219,8 +219,8 @@ Read [generator](../design/0004-generator.md).
 <!--docz:criteria:start-->
 #### Success Criteria
 
-- The runtime requires no consumer-specific imports.
-- Publish a compatibility report before tagging a candidate.
+- The runtime requires no consumer-specific imports. **Met.** Phase 5 changed no runtime package: the three fixtures are under `examples/` and use the public API only. `just deps-check` now fails if a runtime package depends on an example or on a consumer's module.
+- Publish a compatibility report before tagging a candidate. **Written, not yet complete.** [INV-0006](../investigation/0006-consumer-compatibility-repo-guardian-boop-lore-spt-and-bros.md) is in the repository and stays Open until the Bros repository is named. No candidate was tagged; tags belong to the release train.
 
 <!--docz:criteria:end-->
 <!--docz:phase:end-->

@@ -12,12 +12,15 @@ is not a deployed service: there is no container image and no Helm chart.
 - The CLI (`cmd/mcpkit`) generates typed tool bindings from an OpenAPI contract.
 - It builds on the official `github.com/modelcontextprotocol/go-sdk`.
 
-IMPL-0001 Phases 1, 2 and 4 are built. The runtime and resource protection serve
-read-only tools and resources with limiters, typed errors and optional
+IMPL-0001 Phases 1, 2, 4 and 5 are built. The runtime and resource protection
+serve read-only tools and resources with limiters, typed errors and optional
 telemetry; `examples/readers` and `examples/doczshape` exercise them. The
 generator reads format 1 binding files and writes typed bindings for selected
-GET operations; `examples/guardian` and `internal/gen/shapes` exercise it. In
-Phase 3 the issuer adapter is deferred until the owner chooses an engine
+GET operations; `examples/guardian`, `examples/boop` and `internal/gen/shapes`
+exercise it. `examples/lore` is handwritten tools under a host policy, and
+[INV-0006](docs/investigation/0006-consumer-compatibility-repo-guardian-boop-lore-spt-and-bros.md)
+reports what each consumer still needs. In Phase 3 the issuer adapter is
+deferred until the owner chooses an engine
 ([ADR-0002](docs/adr/0002-oauth-engine-for-the-optional-issuer.md)), so
 `oauth/issuer` does not exist. Later phases are still proposals. Start with
 [MCPKIT-HANDOFF.md](MCPKIT-HANDOFF.md), then
@@ -59,8 +62,8 @@ docs/             # docz documents: rfc, adr, design, impl, investigation
 
 Dependency rules (ADR-0001):
 
-- The runtime packages never import `cmd/mcpkit` or `internal/gen`. Verify with
-  `go list -deps`.
+- The runtime packages never import `cmd/mcpkit`, `internal/gen`, `examples/` or
+  a consumer's module. Verify with `go list -deps`.
 - The root package has no CLI, HCL, storage or vendor IdP imports.
 - No global registration on import.
 - Only a verifier in this module, today `oauth/resource`, binds a principal with

@@ -21,6 +21,7 @@ created: 2026-12-30
 - [Detailed Design](#detailed-design)
   - [Lore example](#lore-example)
   - [Proxy termination](#proxy-termination)
+  - [As built in Phase 5](#as-built-in-phase-5)
 - [API / Interface Changes](#api--interface-changes)
   - [Contracts](#contracts)
 - [Data Model](#data-model)
@@ -90,6 +91,15 @@ A proposal is a separate operation. Persist actor, target repository, pull reque
 ### Proxy termination
 
 For proxy termination, accept identity evidence only through an authenticated, explicitly trusted hop that strips external identity headers and binds evidence to the request. Otherwise disable workload-required operations. Never treat a SPIFFE URI in a request argument as evidence. A JWT-SVID requires a separate verifier and audience contract. It does not automatically qualify as an MCP OAuth token.
+
+### As built in Phase 5
+
+`examples/lore` is this section's Lore example as a fixture, without workload evidence. It found four things the runtime does not do yet. They are described in [INV-0006](../investigation/0006-consumer-compatibility-repo-guardian-boop-lore-spt-and-bros.md).
+
+- Only a read can be registered, so proposing is not a tool. The fixture answers the table above through a read that performs nothing.
+- A tool call reaches the authorizer without its target or tenant, so the handler applies the repository scope.
+- The verifier does not set a grant on the principal, and the audit event has no field for one.
+- A catalog is per kind of caller, not per agent.
 
 <!--docz:detailed-design:end-->
 

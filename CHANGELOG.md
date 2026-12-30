@@ -13,6 +13,7 @@ this project adheres to [Semantic Versioning](https://semver.org/).
 - *(examples)* Add a Docz-shaped fixture behind a host verifier adapter
 - *(oauth)* Add a Keycloak token profile and a live trial
 - *(gen)* Add mcpkit validate, generate and check
+- *(examples)* Add Lore catalogs for a person's and a service agent
 
 ### Documentation
 
@@ -25,6 +26,8 @@ this project adheres to [Semantic Versioning](https://semver.org/).
 - *(adr)* Inventory Docz's issuer and compare OAuth engines
 - *(impl)* Defer the issuer adapter until the engine is chosen
 - Record the generator as built and close Phase 4
+- *(inv)* Report consumer compatibility and SPT's readiness
+- Close Phase 5 and keep consumers out of the runtime's imports
 
 ### Testing
 
@@ -32,6 +35,7 @@ this project adheres to [Semantic Versioning](https://semver.org/).
 - *(examples)* Add the access matrix and a runnable example
 - *(gen)* Add golden bindings, negative cases and a consuming host
 - *(gen)* Show that generation is stable and additions stay hidden
+- *(gen)* Add a Boop fixture that keeps the host's own models
 
 ### Miscellaneous Tasks
 
