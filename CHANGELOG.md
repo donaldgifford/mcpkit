@@ -21,6 +21,8 @@ this project adheres to [Semantic Versioning](https://semver.org/).
 - Note the SDK baseline package after Phase 0
 - Describe the runtime as built after Phase 1
 - Describe the runtime as built after Phase 2
+- *(adr)* Inventory Docz's issuer and compare OAuth engines
+- *(impl)* Defer the issuer adapter until the engine is chosen
 
 ### Testing
 

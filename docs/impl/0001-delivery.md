@@ -164,16 +164,16 @@ Read [runtime](../design/0001-runtime.md), [OAuth](../design/0002-oauth-oidc.md)
 #### Tasks
 
 - [x] Inventory Docz's client metadata, consent, token, refresh and revocation behavior. Compare maintained engines and record an ADR. Inventory from source in [INV-0005](../investigation/0005-docz-issuer-inventory-clients-consent-tokens-refresh-and.md); comparison in [ADR-0002](../adr/0002-oauth-engine-for-the-optional-issuer.md), which is Proposed and awaits the owner's decision.
-- [ ] Implement the optional issuer adapter against test storage and host login callbacks. Test redirect rules, S256, scope narrowing, code replay, revocation, rotation and concurrent redemption.
-- [ ] Rehearse rollback with outstanding grants and retained signing keys. Require a security review before production issuance.
+- [ ] Implement the optional issuer adapter against test storage and host login callbacks. Test redirect rules, S256, scope narrowing, code replay, revocation, rotation and concurrent redemption. **deferred - human required:** [ADR-0002](../adr/0002-oauth-engine-for-the-optional-issuer.md) is Proposed; the owner must choose the engine, and the recommended one needs the module's Go floor raised to 1.27.
+- [ ] Rehearse rollback with outstanding grants and retained signing keys. Require a security review before production issuance. **deferred - human required:** depends on the issuer adapter above, and the security review is a human step.
 
 <!--docz:tasks:end-->
 
 <!--docz:criteria:start-->
 #### Success Criteria
 
-- The browser fixture works across two instances with shared state.
-- Do not block Phase 4 on an engine decision.
+- The browser fixture works across two instances with shared state. Not met: deferred with the adapter.
+- Do not block Phase 4 on an engine decision. Phase 4 proceeds.
 
 <!--docz:criteria:end-->
 <!--docz:phase:end-->
