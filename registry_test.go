@@ -83,7 +83,7 @@ func TestAddToolRejectsBadRegistrations(t *testing.T) {
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {
 			t.Parallel()
-			registry, _ := newRegistry(t, harnessOptions{})
+			registry, _ := newRegistry(t, &harnessOptions{})
 
 			tool := validTool()
 			tt.change(tool)
@@ -96,7 +96,7 @@ func TestAddToolRejectsBadRegistrations(t *testing.T) {
 
 func TestRegistrationRejectsNilArguments(t *testing.T) {
 	t.Parallel()
-	registry, _ := newRegistry(t, harnessOptions{})
+	registry, _ := newRegistry(t, &harnessOptions{})
 
 	var handler mcpkit.ToolHandler[noteInput, noteOutput]
 	if err := mcpkit.AddTool(registry, validTool(), handler); err == nil {
@@ -118,7 +118,7 @@ func TestRegistrationRejectsNilArguments(t *testing.T) {
 
 func TestAddToolRejectsUnusableInputType(t *testing.T) {
 	t.Parallel()
-	registry, _ := newRegistry(t, harnessOptions{})
+	registry, _ := newRegistry(t, &harnessOptions{})
 
 	// A tool's input schema must be an object, so a string input cannot be
 	// registered. The SDK panics; the registry reports an error.
@@ -132,7 +132,7 @@ func TestAddToolRejectsUnusableInputType(t *testing.T) {
 
 func TestNamesAreUniqueAcrossToolsAndTemplates(t *testing.T) {
 	t.Parallel()
-	registry, _ := newRegistry(t, harnessOptions{})
+	registry, _ := newRegistry(t, &harnessOptions{})
 
 	if err := mcpkit.AddTool(registry, validTool(), readNote); err != nil {
 		t.Fatalf("AddTool() error = %v", err)
@@ -166,7 +166,7 @@ func TestAddResourceTemplateRejectsBadRegistrations(t *testing.T) {
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {
 			t.Parallel()
-			registry, _ := newRegistry(t, harnessOptions{})
+			registry, _ := newRegistry(t, &harnessOptions{})
 
 			template := validTemplate()
 			tt.change(template)
@@ -179,8 +179,8 @@ func TestAddResourceTemplateRejectsBadRegistrations(t *testing.T) {
 
 func TestRegistrationFailsAfterFreeze(t *testing.T) {
 	t.Parallel()
-	registry, audit := newRegistry(t, harnessOptions{})
-	serve(t, registry, audit, harnessOptions{})
+	registry, audit := newRegistry(t, &harnessOptions{})
+	serve(t, registry, audit, &harnessOptions{})
 
 	if err := mcpkit.AddTool(registry, validTool(), readNote); !errors.Is(err, mcpkit.ErrFrozen) {
 		t.Errorf("AddTool() after NewHTTP error = %v, want ErrFrozen", err)
@@ -207,7 +207,7 @@ func TestNewHTTPRejectsBadConfig(t *testing.T) {
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {
 			t.Parallel()
-			registry, _ := newRegistry(t, harnessOptions{})
+			registry, _ := newRegistry(t, &harnessOptions{})
 
 			if _, err := mcpkit.NewHTTP(registry, &tt.cfg); err == nil {
 				t.Error("NewHTTP() error = nil, want an error")
@@ -222,7 +222,7 @@ func TestNewHTTPRejectsBadConfig(t *testing.T) {
 	if _, err := mcpkit.NewHTTP(nil, &mcpkit.HTTPConfig{Protector: protector, AllowedHosts: []string{"a"}}); err == nil {
 		t.Error("NewHTTP(nil registry) error = nil, want an error")
 	}
-	registry, _ := newRegistry(t, harnessOptions{})
+	registry, _ := newRegistry(t, &harnessOptions{})
 	if _, err := mcpkit.NewHTTP(registry, nil); err == nil {
 		t.Error("NewHTTP(nil config) error = nil, want an error")
 	}

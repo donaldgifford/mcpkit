@@ -23,8 +23,23 @@ const listBody = `{"jsonrpc":"2.0","id":1,"method":"tools/list","params":{"_meta
 	`"io.modelcontextprotocol/protocolVersion":"` + mcpkit.ProtocolVersion + `",` +
 	`"io.modelcontextprotocol/clientCapabilities":{}}}}`
 
+// noteCallBody is a raw tools/call request for get_note.
+const noteCallBody = `{"jsonrpc":"2.0","id":1,"method":"tools/call","params":{"name":"get_note","arguments":{"id":"n1"},"_meta":{` +
+	`"io.modelcontextprotocol/protocolVersion":"` + mcpkit.ProtocolVersion + `",` +
+	`"io.modelcontextprotocol/clientCapabilities":{}}}}`
+
 // do sends a raw MCP request and returns the status code.
 func (h *harness) do(t *testing.T, method, body string, change func(*http.Request)) int {
+	t.Helper()
+
+	status, _ := h.doHeader(t, method, body, change)
+
+	return status
+}
+
+// doHeader sends a raw MCP request and returns the status code and the
+// response headers.
+func (h *harness) doHeader(t *testing.T, method, body string, change func(*http.Request)) (int, http.Header) {
 	t.Helper()
 
 	var reader io.Reader
@@ -57,7 +72,7 @@ func (h *harness) do(t *testing.T, method, body string, change func(*http.Reques
 	}
 	t.Logf("%s %s -> %d %s", method, h.url, resp.StatusCode, payload)
 
-	return resp.StatusCode
+	return resp.StatusCode, resp.Header
 }
 
 func TestHTTPRequestChecks(t *testing.T) {
@@ -111,7 +126,7 @@ func TestHTTPRequestChecks(t *testing.T) {
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {
 			t.Parallel()
-			opts := harnessOptions{origins: []string{allowedOrigin}}
+			opts := &harnessOptions{origins: []string{allowedOrigin}}
 			registry, audit := newRegistry(t, opts)
 			h := serve(t, registry, audit, opts)
 
@@ -124,8 +139,8 @@ func TestHTTPRequestChecks(t *testing.T) {
 
 func TestAnyOriginIsRefusedWhenNoneIsAllowed(t *testing.T) {
 	t.Parallel()
-	registry, audit := newRegistry(t, harnessOptions{})
-	h := serve(t, registry, audit, harnessOptions{})
+	registry, audit := newRegistry(t, &harnessOptions{})
+	h := serve(t, registry, audit, &harnessOptions{})
 
 	got := h.do(t, http.MethodPost, listBody, func(r *http.Request) {
 		r.Header.Set("Origin", "https://app.example.test")
@@ -141,7 +156,7 @@ func TestChecksRunBeforeTheProtector(t *testing.T) {
 	t.Parallel()
 
 	var verified atomic.Bool
-	opts := harnessOptions{protector: fakeProtector{pick: func(*http.Request) *identity.Principal {
+	opts := &harnessOptions{protector: fakeProtector{pick: func(*http.Request) *identity.Principal {
 		verified.Store(true)
 
 		return alice()
@@ -158,7 +173,7 @@ func TestChecksRunBeforeTheProtector(t *testing.T) {
 
 func TestOversizedBodyIsRefusedBeforeDispatch(t *testing.T) {
 	t.Parallel()
-	registry, audit := newRegistry(t, harnessOptions{})
+	registry, audit := newRegistry(t, &harnessOptions{})
 	calls := countingTool(t, registry, nil)
 
 	server, host := newListener(t)
@@ -185,7 +200,7 @@ func TestOversizedBodyIsRefusedBeforeDispatch(t *testing.T) {
 
 func TestMetadataHandlersComeFromTheProtector(t *testing.T) {
 	t.Parallel()
-	registry, _ := newRegistry(t, harnessOptions{})
+	registry, _ := newRegistry(t, &harnessOptions{})
 
 	endpoints, err := mcpkit.NewHTTP(registry, &mcpkit.HTTPConfig{
 		Protector:    fakeProtector{pick: always(alice())},

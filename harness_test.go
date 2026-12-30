@@ -108,9 +108,32 @@ type harnessOptions struct {
 	authorizer identity.Authorizer
 	protector  mcpkit.Protector
 	origins    []string
+	// catalogTTL is the registry's listing freshness hint.
+	catalogTTL time.Duration
+	observer   mcpkit.Observer
+	// preAuth and perPrincipal are the limiters, when a test sets them.
+	preAuth      mcpkit.Limiter
+	perPrincipal mcpkit.Limiter
 }
 
-func newRegistry(t *testing.T, opts harnessOptions) (*mcpkit.Registry, *auditLog) {
+// callerHeader carries the label byCaller chooses a principal from. It
+// stands in for a credential: the stand-in protector trusts it, which a
+// real one never would.
+const callerHeader = "X-Test-Caller"
+
+// byCaller returns a protector that binds the principal registered under
+// the request's caller label, or alice when there is none.
+func byCaller(principals map[string]*identity.Principal) fakeProtector {
+	return fakeProtector{pick: func(r *http.Request) *identity.Principal {
+		if principal, ok := principals[r.Header.Get(callerHeader)]; ok {
+			return principal
+		}
+
+		return alice()
+	}}
+}
+
+func newRegistry(t *testing.T, opts *harnessOptions) (*mcpkit.Registry, *auditLog) {
 	t.Helper()
 
 	authorizer := opts.authorizer
@@ -125,6 +148,8 @@ func newRegistry(t *testing.T, opts harnessOptions) (*mcpkit.Registry, *auditLog
 		Authorizer:  authorizer,
 		Audit:       audit,
 		Now:         func() time.Time { return testEpoch },
+		CatalogTTL:  opts.catalogTTL,
+		Observer:    opts.observer,
 	})
 	if err != nil {
 		t.Fatalf("NewRegistry() error = %v", err)
@@ -162,7 +187,7 @@ func start(t *testing.T, server *httptest.Server, endpoints *mcpkit.Endpoints, r
 }
 
 // serve builds endpoints for registry and starts an HTTP server for them.
-func serve(t *testing.T, registry *mcpkit.Registry, audit *auditLog, opts harnessOptions) *harness {
+func serve(t *testing.T, registry *mcpkit.Registry, audit *auditLog, opts *harnessOptions) *harness {
 	t.Helper()
 
 	protector := opts.protector
@@ -172,9 +197,11 @@ func serve(t *testing.T, registry *mcpkit.Registry, audit *auditLog, opts harnes
 
 	server, host := newListener(t)
 	endpoints, err := mcpkit.NewHTTP(registry, &mcpkit.HTTPConfig{
-		Protector:      protector,
-		AllowedHosts:   []string{host},
-		AllowedOrigins: opts.origins,
+		Protector:        protector,
+		AllowedHosts:     []string{host},
+		AllowedOrigins:   opts.origins,
+		PreAuthLimiter:   opts.preAuth,
+		PrincipalLimiter: opts.perPrincipal,
 	})
 	if err != nil {
 		t.Fatalf("NewHTTP() error = %v", err)
@@ -187,10 +214,18 @@ func serve(t *testing.T, registry *mcpkit.Registry, audit *auditLog, opts harnes
 func (h *harness) connect(t *testing.T) *sdk.ClientSession {
 	t.Helper()
 
+	return h.connectAs(t, "")
+}
+
+// connectAs opens an SDK client session whose requests carry a caller
+// label for [byCaller].
+func (h *harness) connectAs(t *testing.T, label string) *sdk.ClientSession {
+	t.Helper()
+
 	client := sdk.NewClient(&sdk.Implementation{Name: "harness-client", Version: "v0.0.0"}, nil)
 	session, err := client.Connect(t.Context(), &sdk.StreamableClientTransport{
 		Endpoint:             h.url,
-		HTTPClient:           h.client,
+		HTTPClient:           &http.Client{Transport: headerTransport{base: h.client.Transport, name: callerHeader, value: label}},
 		DisableStandaloneSSE: true,
 	}, nil)
 	if err != nil {
@@ -243,7 +278,7 @@ func (h *harness) callAs(ctx context.Context, denied bool) error {
 	if denied {
 		label = "denied"
 	}
-	httpClient := &http.Client{Transport: headerTransport{base: h.client.Transport, name: "X-Test-Caller", value: label}}
+	httpClient := &http.Client{Transport: headerTransport{base: h.client.Transport, name: callerHeader, value: label}}
 
 	client := sdk.NewClient(&sdk.Implementation{Name: "harness-client", Version: "v0.0.0"}, nil)
 	session, err := client.Connect(ctx, &sdk.StreamableClientTransport{

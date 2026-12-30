@@ -2,7 +2,6 @@ package mcpkit
 
 import (
 	"context"
-	"errors"
 	"sync"
 
 	"github.com/modelcontextprotocol/go-sdk/jsonrpc"
@@ -14,9 +13,11 @@ import (
 // Messages a client may see. They are fixed so that no handler error text,
 // policy detail or object name can leak through them.
 const (
-	messageDenied   = "permission denied"
-	messageNotFound = "not found"
-	messageFailed   = "the request could not be completed"
+	messageDenied      = "permission denied"
+	messageNotFound    = "not found"
+	messageInvalid     = "invalid request"
+	messageUnavailable = "temporarily unavailable"
+	messageFailed      = "the request could not be completed"
 )
 
 // call is the state of one audited call. The SDK middleware creates it,
@@ -62,6 +63,8 @@ func eventID(ctx context.Context) string {
 // sees calls the SDK later rejects without invoking a handler.
 func (r *Registry) observe(next sdk.MethodHandler) sdk.MethodHandler {
 	return func(ctx context.Context, method string, req sdk.Request) (sdk.Result, error) {
+		noteMethod(ctx, method)
+
 		switch method {
 		case MethodCallTool:
 			return r.observeTool(ctx, method, req, next)
@@ -74,9 +77,12 @@ func (r *Registry) observe(next sdk.MethodHandler) sdk.MethodHandler {
 }
 
 func (r *Registry) observeTool(ctx context.Context, method string, req sdk.Request, next sdk.MethodHandler) (sdk.Result, error) {
+	// The stage starts first so that the audit sink's context carries
+	// whatever the observer attached, such as a trace span.
+	ctx, end := r.start(ctx, StageDispatch)
 	c := &call{event: AuditEvent{ID: newEventID(), Method: method, Name: UnknownName, Decision: DecisionNone}}
 	ctx = context.WithValue(ctx, callKey{}, c)
-	defer r.finish(ctx, c)
+	defer r.finish(ctx, c, end)
 
 	params, ok := req.GetParams().(*sdk.CallToolParamsRaw)
 	if !ok || params == nil {
@@ -88,10 +94,20 @@ func (r *Registry) observeTool(ctx context.Context, method string, req sdk.Reque
 		return next(ctx, method, req)
 	}
 
+	if principal, bound := identity.FromContext(ctx); bound && !op.visibleTo(principal.Kind) {
+		// The tool is not in this caller's catalog. The SDK server for the
+		// caller's kind does not have it, so the caller gets the same
+		// protocol error as for a name nobody registered, while the audit
+		// trail records what was attempted.
+		r.denyOutsideCatalog(ctx, c, &op, &principal)
+
+		return next(ctx, method, req)
+	}
+
 	// Policy runs before the SDK reads the arguments, so a caller with no
 	// grant learns nothing from argument validation.
-	if !r.authorize(ctx, c, op, "") {
-		return toolError(messageDenied, c.event.ID), nil
+	if !r.authorize(ctx, c, &op, "") {
+		return toolError(failure{message: messageDenied, reference: true}.text(c.event.ID)), nil
 	}
 
 	result, err := next(ctx, method, req)
@@ -99,14 +115,12 @@ func (r *Registry) observeTool(ctx context.Context, method string, req sdk.Reque
 		// The handler was allowed to run and the SDK still failed, for
 		// example because the output does not satisfy its schema. The SDK's
 		// error text can quote the output, so it is replaced.
+		failed := classify(err, ctx.Err() != nil)
 		c.mu.Lock()
-		c.event.Outcome = failureOutcome(ctx)
+		c.event.Outcome = failed.outcome
 		c.mu.Unlock()
 
-		return nil, &jsonrpc.Error{
-			Code:    jsonrpc.CodeInternalError,
-			Message: messageFailed + " (reference " + c.event.ID + ")",
-		}
+		return nil, &jsonrpc.Error{Code: jsonrpc.CodeInternalError, Message: failed.text(c.event.ID)}
 	}
 	if toolResult, isTool := result.(*sdk.CallToolResult); isTool && toolResult.IsError {
 		// Still unset means the SDK refused the arguments itself.
@@ -117,19 +131,30 @@ func (r *Registry) observeTool(ctx context.Context, method string, req sdk.Reque
 }
 
 func (r *Registry) observeResource(ctx context.Context, method string, req sdk.Request, next sdk.MethodHandler) (sdk.Result, error) {
+	ctx, end := r.start(ctx, StageDispatch)
 	c := &call{event: AuditEvent{ID: newEventID(), Method: method, Name: UnknownName, Decision: DecisionNone}}
 	if params, ok := req.GetParams().(*sdk.ReadResourceParams); ok && params != nil {
 		c.event.Target = params.URI
 	}
 	ctx = context.WithValue(ctx, callKey{}, c)
-	defer r.finish(ctx, c)
+	defer r.finish(ctx, c, end)
+
+	if _, bound := identity.FromContext(ctx); !bound {
+		// No catalog is served without a principal, so the SDK answers not
+		// found and no handler wrapper runs. Record why.
+		r.decided(ctx, c, func() {
+			c.event.Decision = DecisionDeny
+			c.event.Reason = ReasonNoPrincipal
+			c.event.Outcome = OutcomeDenied
+		})
+	}
 
 	return next(ctx, method, req)
 }
 
 // readResource authorizes and runs a resource read. Which template matched
 // is known only here, after the SDK has routed the URI.
-func (r *Registry) readResource(ctx context.Context, op operation, uri string, fn ResourceHandler) (*sdk.ReadResourceResult, error) {
+func (r *Registry) readResource(ctx context.Context, op *operation, uri string, fn ResourceHandler) (*sdk.ReadResourceResult, error) {
 	c := callFrom(ctx)
 	if c == nil {
 		// Unreachable through the SDK, which always runs observe first.
@@ -143,18 +168,25 @@ func (r *Registry) readResource(ctx context.Context, op operation, uri string, f
 		return nil, sdk.ResourceNotFoundError(uri)
 	}
 
-	contents, err := fn(ctx, uri)
+	contents, err := runHandler(ctx, r, MethodReadResource, op.name, func(ctx context.Context) ([]ResourceContent, error) {
+		return fn(ctx, uri)
+	})
 	if err != nil {
-		if errors.Is(err, ErrNotFound) {
-			recordOutcome(ctx, OutcomeNotFound)
-		} else {
-			recordOutcome(ctx, failureOutcome(ctx))
-		}
+		failed := classify(err, ctx.Err() != nil)
+		recordOutcome(ctx, failed.outcome)
 
-		// Every failure is reported as not found: a resource read has no
-		// tool-error channel, and an internal error must not be told apart
-		// from a hidden object.
-		return nil, sdk.ResourceNotFoundError(uri)
+		switch failed.outcome {
+		case OutcomeInvalid:
+			return nil, &jsonrpc.Error{Code: jsonrpc.CodeInvalidParams, Message: failed.text(c.event.ID)}
+		case OutcomeUnavailable:
+			return nil, &jsonrpc.Error{Code: jsonrpc.CodeInternalError, Message: failed.text(c.event.ID)}
+		default:
+			// A resource read has no tool-error channel, and an internal
+			// error must not be told apart from a hidden object. The
+			// handler has to say so explicitly, with a typed error, for
+			// the client to hear anything other than not found.
+			return nil, sdk.ResourceNotFoundError(uri)
+		}
 	}
 	recordOutcome(ctx, OutcomeOK)
 
@@ -170,9 +202,47 @@ func (r *Registry) readResource(ctx context.Context, op operation, uri string, f
 	return result, nil
 }
 
-// authorize runs the policy check for op and records the decision. It
+// decided runs set, which records a policy decision on c, as the authorize
+// stage, so every decision is observed however it was reached.
+func (r *Registry) decided(ctx context.Context, c *call, set func()) {
+	_, end := r.start(ctx, StageAuthorize)
+
+	c.mu.Lock()
+	set()
+	result := &StageResult{
+		Method:   c.event.Method,
+		Name:     c.event.Name,
+		Effect:   c.event.Effect,
+		Decision: c.event.Decision,
+		Reason:   c.event.Reason,
+	}
+	c.mu.Unlock()
+
+	end(result)
+}
+
+// authorize runs the policy check for op as the authorize stage. It
 // returns true only when the call may proceed.
-func (r *Registry) authorize(ctx context.Context, c *call, op operation, target string) bool {
+func (r *Registry) authorize(ctx context.Context, c *call, op *operation, target string) bool {
+	ctx, end := r.start(ctx, StageAuthorize)
+	allowed := r.decide(ctx, c, op, target)
+
+	c.mu.Lock()
+	result := &StageResult{
+		Method:   c.event.Method,
+		Name:     op.name,
+		Effect:   op.effect,
+		Decision: c.event.Decision,
+		Reason:   c.event.Reason,
+	}
+	c.mu.Unlock()
+	end(result)
+
+	return allowed
+}
+
+// decide asks the authorizer about op and records the decision on c.
+func (r *Registry) decide(ctx context.Context, c *call, op *operation, target string) bool {
 	c.mu.Lock()
 	c.event.Name = op.name
 	c.event.Permission = op.permission
@@ -196,17 +266,8 @@ func (r *Registry) authorize(ctx context.Context, c *call, op operation, target 
 		return deny(ReasonNoPrincipal, "")
 	}
 
-	actor := Actor{
-		Issuer:   principal.Issuer,
-		Subject:  principal.Subject,
-		ClientID: principal.ClientID,
-		Kind:     principal.Kind,
-	}
-	if principal.Workload != nil {
-		actor.WorkloadID = principal.Workload.SPIFFEID
-	}
 	c.mu.Lock()
-	c.event.Actor = actor
+	c.event.Actor = actorOf(&principal)
 	c.mu.Unlock()
 
 	decision, err := r.authorizer.Decide(ctx, &identity.Request{
@@ -235,8 +296,8 @@ func (r *Registry) authorize(ctx context.Context, c *call, op operation, target 
 	return true
 }
 
-// finish emits the terminal audit event for c.
-func (r *Registry) finish(ctx context.Context, c *call) {
+// finish emits the terminal audit event for c and ends its dispatch stage.
+func (r *Registry) finish(ctx context.Context, c *call, end func(*StageResult)) {
 	c.mu.Lock()
 	if c.event.Outcome == "" {
 		// No handler wrapper ran and the SDK returned a protocol error.
@@ -252,38 +313,57 @@ func (r *Registry) finish(ctx context.Context, c *call) {
 	// The request context may already be canceled; the sink still needs
 	// the values it carries, such as a trace.
 	r.audit.Record(context.WithoutCancel(ctx), &event)
+
+	end(&StageResult{
+		Method:   event.Method,
+		Name:     event.Name,
+		Outcome:  event.Outcome,
+		Effect:   event.Effect,
+		Decision: event.Decision,
+		Reason:   event.Reason,
+	})
+}
+
+// denyOutsideCatalog records a call to an operation that exists but is
+// not offered to callers of the principal's kind.
+func (r *Registry) denyOutsideCatalog(ctx context.Context, c *call, op *operation, principal *identity.Principal) {
+	r.decided(ctx, c, func() {
+		c.event.Name = op.name
+		c.event.Permission = op.permission
+		c.event.Effect = op.effect
+		c.event.Actor = actorOf(principal)
+		c.event.Decision = DecisionDeny
+		c.event.Reason = ReasonNotInCatalog
+		c.event.Outcome = OutcomeDenied
+	})
+}
+
+// actorOf returns the audit reference for a principal.
+func actorOf(principal *identity.Principal) Actor {
+	actor := Actor{
+		Issuer:   principal.Issuer,
+		Subject:  principal.Subject,
+		ClientID: principal.ClientID,
+		Kind:     principal.Kind,
+	}
+	if principal.Workload != nil {
+		actor.WorkloadID = principal.Workload.SPIFFEID
+	}
+
+	return actor
 }
 
 // failedCall maps a tool handler's error to the result the client sees and
 // records the outcome. The error text never reaches the client.
 func failedCall(ctx context.Context, err error) *sdk.CallToolResult {
-	if errors.Is(err, ErrNotFound) {
-		recordOutcome(ctx, OutcomeNotFound)
+	failed := classify(err, ctx.Err() != nil)
+	recordOutcome(ctx, failed.outcome)
 
-		return toolError(messageNotFound, "")
-	}
-	recordOutcome(ctx, failureOutcome(ctx))
-
-	return toolError(messageFailed, eventID(ctx))
+	return toolError(failed.text(eventID(ctx)))
 }
 
-// failureOutcome tells a canceled request apart from a handler failure.
-func failureOutcome(ctx context.Context) Outcome {
-	if ctx.Err() != nil {
-		return OutcomeCanceled
-	}
-
-	return OutcomeError
-}
-
-// toolError builds a tool error result with a fixed message and, when
-// given, the audit event ID as a reference for the operator.
-func toolError(message, reference string) *sdk.CallToolResult {
-	text := message
-	if reference != "" {
-		text += " (reference " + reference + ")"
-	}
-
+// toolError builds a tool error result.
+func toolError(text string) *sdk.CallToolResult {
 	return &sdk.CallToolResult{
 		IsError: true,
 		Content: []sdk.Content{&sdk.TextContent{Text: text}},

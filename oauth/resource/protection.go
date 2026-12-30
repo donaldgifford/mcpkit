@@ -1,7 +1,9 @@
 package resource
 
 import (
+	"context"
 	"encoding/json"
+	"errors"
 	"fmt"
 	"net/http"
 	"strings"
@@ -75,15 +77,23 @@ func (p *Protection) MetadataURL() string { return p.metadataURL }
 // request context and next runs.
 func (p *Protection) Protect(next http.Handler) http.Handler {
 	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		ctx := r.Context()
 		token, ok := bearerToken(r)
 		if !ok {
+			p.observe(ctx, UnknownIssuer, OutcomeMissing)
 			p.challenge(w, http.StatusUnauthorized, "")
 
 			return
 		}
 
-		principal, err := p.verifier.verify(r.Context(), token)
+		principal, issuer, err := p.verifier.verify(ctx, token)
 		if err != nil {
+			issuer, outcome := UnknownIssuer, OutcomeInvalid
+			var refused *refusal
+			if errors.As(err, &refused) {
+				issuer, outcome = refused.issuer, refused.outcome
+			}
+			p.observe(ctx, issuer, outcome)
 			// The cause stays out of the response: it would tell a caller
 			// which check a forged token failed.
 			p.challenge(w, http.StatusUnauthorized, "invalid_token")
@@ -93,14 +103,23 @@ func (p *Protection) Protect(next http.Handler) http.Handler {
 
 		for _, scope := range p.settings.requiredScopes {
 			if !principal.HasScope(scope) {
+				p.observe(ctx, issuer, OutcomeInsufficientScope)
 				p.challenge(w, http.StatusForbidden, "insufficient_scope")
 
 				return
 			}
 		}
 
-		next.ServeHTTP(w, r.WithContext(authctx.With(r.Context(), principal)))
+		p.observe(ctx, issuer, OutcomeOK)
+		next.ServeHTTP(w, r.WithContext(authctx.With(ctx, principal)))
 	})
+}
+
+// observe reports one credential check to the configured observer.
+func (p *Protection) observe(ctx context.Context, issuer string, outcome Outcome) {
+	if p.settings.observer != nil {
+		p.settings.observer.TokenVerified(ctx, issuer, outcome)
+	}
 }
 
 // Metadata returns the handlers that serve the protected resource

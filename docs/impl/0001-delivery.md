@@ -139,7 +139,7 @@ Read [runtime](../design/0001-runtime.md), [OAuth](../design/0002-oauth-oidc.md)
 <!--docz:tasks:start-->
 #### Tasks
 
-- [ ] Implement telemetry, shared limiter injection, typed errors and fixed versus caller-dependent catalog rules.
+- [x] Implement telemetry, shared limiter injection, typed errors and fixed versus caller-dependent catalog rules.
 - [ ] Build a Docz-shaped fixture. Compare old and new HTTP behavior. Keep the existing issuer behind a host verifier adapter.
 - [ ] Run a disposable Keycloak trial for service credentials and interactive authorization separately. Record resource indicator and client registration results.
 

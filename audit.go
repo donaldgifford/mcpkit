@@ -48,6 +48,9 @@ const (
 	OutcomeNotFound Outcome = "not_found"
 	// OutcomeError means the handler failed.
 	OutcomeError Outcome = "error"
+	// OutcomeUnavailable means the handler reported that something it
+	// depends on is not working.
+	OutcomeUnavailable Outcome = "unavailable"
 	// OutcomeCanceled means the request was canceled before it finished.
 	OutcomeCanceled Outcome = "canceled"
 )
@@ -58,6 +61,9 @@ const (
 	// ReasonNoPrincipal means no verified principal was bound to the
 	// request.
 	ReasonNoPrincipal = "no_principal"
+	// ReasonNotInCatalog means the operation is registered but limited to
+	// another kind of caller.
+	ReasonNotInCatalog = "not_in_catalog"
 	// ReasonPolicyUnavailable means the authorizer returned an error.
 	ReasonPolicyUnavailable = "policy_unavailable"
 )

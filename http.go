@@ -45,6 +45,15 @@ type HTTPConfig struct {
 	// MaxBodyBytes limits the request body. Zero means
 	// [DefaultMaxBodyBytes].
 	MaxBodyBytes int64
+	// PreAuthLimiter, when set, is asked before the credential is
+	// verified. Keep it coarse, for example per client address: its job is
+	// to bound the cost of verifying credentials from one source.
+	PreAuthLimiter Limiter
+	// PrincipalLimiter, when set, is asked after the credential is
+	// verified, so the request's context carries the principal. Pass the
+	// budget the host's other APIs charge and a caller cannot get extra
+	// allowance by switching protocol.
+	PrincipalLimiter Limiter
 }
 
 // Endpoints are the handlers to mount on the host router.
@@ -60,8 +69,9 @@ type Endpoints struct {
 // NewHTTP freezes the registry and returns the endpoints that serve it
 // over stateless Streamable HTTP.
 //
-// Each request passes the host check, the origin check and the protector
-// before the MCP payload is read. Authenticated GET and DELETE requests
+// Each request passes the host check, the origin check, the limiters and
+// the protector before the MCP payload is read. A limiter that turns a
+// request away answers 429. Authenticated GET and DELETE requests
 // are answered with 405, because a stateless server has no session to
 // resume or end.
 func NewHTTP(r *Registry, cfg *HTTPConfig) (*Endpoints, error) {
@@ -88,9 +98,10 @@ func NewHTTP(r *Registry, cfg *HTTPConfig) (*Endpoints, error) {
 
 	r.freeze()
 
-	server := r.server
 	mcpHandler := sdk.NewStreamableHTTPHandler(
-		func(*http.Request) *sdk.Server { return server },
+		// The protector has run by now, so the request carries the
+		// principal whose catalog it is served from.
+		func(req *http.Request) *sdk.Server { return r.serverFor(req.Context()) },
 		&sdk.StreamableHTTPOptions{
 			Stateless: true,
 			// The host check below is stricter than the SDK's loopback
@@ -103,9 +114,11 @@ func NewHTTP(r *Registry, cfg *HTTPConfig) (*Endpoints, error) {
 		},
 	)
 
-	guarded := cfg.Protector.Protect(mcpHandler)
+	guarded := cfg.Protector.Protect(limit(cfg.PrincipalLimiter, mcpHandler))
+	guarded = limit(cfg.PreAuthLimiter, guarded)
 	guarded = checkOrigin(slices.Clone(cfg.AllowedOrigins), guarded)
 	guarded = checkHost(hosts, guarded)
+	guarded = r.observeHTTP(guarded)
 
 	// Metadata is public, but it still describes one resource. The host
 	// check stops it from being served under another resource's name when

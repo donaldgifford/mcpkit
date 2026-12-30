@@ -68,7 +68,7 @@ func callNote(t *testing.T, session *sdk.ClientSession, arguments any) *sdk.Call
 
 func TestHandlerContextCarriesThePrincipal(t *testing.T) {
 	t.Parallel()
-	registry, audit := newRegistry(t, harnessOptions{})
+	registry, audit := newRegistry(t, &harnessOptions{})
 
 	err := mcpkit.AddTool(registry, validTool(), func(ctx context.Context, _ noteInput) (whoOutput, error) {
 		principal, ok := identity.FromContext(ctx)
@@ -81,7 +81,7 @@ func TestHandlerContextCarriesThePrincipal(t *testing.T) {
 	if err != nil {
 		t.Fatalf("AddTool() error = %v", err)
 	}
-	h := serve(t, registry, audit, harnessOptions{})
+	h := serve(t, registry, audit, &harnessOptions{})
 
 	result := callNote(t, h.connect(t), map[string]any{"id": "n1"})
 	if result.IsError {
@@ -123,7 +123,7 @@ func TestHandlerContextCarriesThePrincipal(t *testing.T) {
 
 func TestHandlerContextIsCanceledWithTheRequest(t *testing.T) {
 	t.Parallel()
-	registry, audit := newRegistry(t, harnessOptions{})
+	registry, audit := newRegistry(t, &harnessOptions{})
 
 	started := make(chan struct{})
 	stopped := make(chan error, 1)
@@ -143,7 +143,7 @@ func TestHandlerContextIsCanceledWithTheRequest(t *testing.T) {
 	if err != nil {
 		t.Fatalf("AddTool() error = %v", err)
 	}
-	h := serve(t, registry, audit, harnessOptions{})
+	h := serve(t, registry, audit, &harnessOptions{})
 	session := h.connect(t)
 
 	ctx, cancel := context.WithCancel(t.Context())
@@ -245,9 +245,9 @@ func TestDeniedCallsNeverReachTheHandler(t *testing.T) {
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {
 			t.Parallel()
-			registry, audit := newRegistry(t, tt.opts)
+			registry, audit := newRegistry(t, &tt.opts)
 			calls := countingTool(t, registry, nil)
-			h := serve(t, registry, audit, tt.opts)
+			h := serve(t, registry, audit, &tt.opts)
 
 			result := callNote(t, h.connect(t), tt.arguments)
 			event := audit.only(t)
@@ -295,9 +295,9 @@ func TestMalformedArgumentsAreAuditedAndNeverReachTheHandler(t *testing.T) {
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {
 			t.Parallel()
-			registry, audit := newRegistry(t, harnessOptions{})
+			registry, audit := newRegistry(t, &harnessOptions{})
 			calls := countingTool(t, registry, nil)
-			h := serve(t, registry, audit, harnessOptions{})
+			h := serve(t, registry, audit, &harnessOptions{})
 
 			result := callNote(t, h.connect(t), tt.arguments)
 			if !result.IsError {
@@ -316,9 +316,9 @@ func TestMalformedArgumentsAreAuditedAndNeverReachTheHandler(t *testing.T) {
 
 func TestUnknownToolIsAuditedUnderAFixedName(t *testing.T) {
 	t.Parallel()
-	registry, audit := newRegistry(t, harnessOptions{})
+	registry, audit := newRegistry(t, &harnessOptions{})
 	calls := countingTool(t, registry, nil)
-	h := serve(t, registry, audit, harnessOptions{})
+	h := serve(t, registry, audit, &harnessOptions{})
 
 	// The requested name is caller-chosen text, so it must not become an
 	// audit or metric label.
@@ -370,9 +370,9 @@ func TestHandlerErrorsAreRedacted(t *testing.T) {
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {
 			t.Parallel()
-			registry, audit := newRegistry(t, harnessOptions{})
+			registry, audit := newRegistry(t, &harnessOptions{})
 			calls := countingTool(t, registry, tt.err)
-			h := serve(t, registry, audit, harnessOptions{})
+			h := serve(t, registry, audit, &harnessOptions{})
 
 			result := callNote(t, h.connect(t), map[string]any{"id": "n1"})
 			event := audit.only(t)
@@ -401,7 +401,7 @@ func TestHandlerErrorsAreRedacted(t *testing.T) {
 
 // resourceRegistry registers one template whose handler serves a single
 // note and reports every other URI as fn decides.
-func resourceRegistry(t *testing.T, opts harnessOptions, fn mcpkit.ResourceHandler) (*harness, *atomic.Int64) {
+func resourceRegistry(t *testing.T, opts *harnessOptions, fn mcpkit.ResourceHandler) (*harness, *atomic.Int64) {
 	t.Helper()
 
 	registry, audit := newRegistry(t, opts)
@@ -431,7 +431,7 @@ func noteStore(_ context.Context, uri string) ([]mcpkit.ResourceContent, error) 
 
 func TestReadResource(t *testing.T) {
 	t.Parallel()
-	h, calls := resourceRegistry(t, harnessOptions{}, noteStore)
+	h, calls := resourceRegistry(t, &harnessOptions{}, noteStore)
 
 	result, err := h.connect(t).ReadResource(t.Context(), &sdk.ReadResourceParams{URI: "notes://n1"})
 	if err != nil {
@@ -489,8 +489,10 @@ func TestResourceFailuresAreIndistinguishable(t *testing.T) {
 			wantName: "note", wantDecision: mcpkit.DecisionDeny, wantOutcome: mcpkit.OutcomeDenied,
 		},
 		{
+			// Without a principal there is no catalog to match the URI
+			// against, so the template is never identified.
 			name: "no principal", uri: "notes://n1", opts: harnessOptions{protector: fakeProtector{pick: always(nil)}},
-			wantName: "note", wantDecision: mcpkit.DecisionDeny, wantOutcome: mcpkit.OutcomeDenied,
+			wantName: mcpkit.UnknownName, wantDecision: mcpkit.DecisionDeny, wantOutcome: mcpkit.OutcomeDenied,
 		},
 		{
 			name: "no matching template", uri: "other://n1",
@@ -511,7 +513,7 @@ func TestResourceFailuresAreIndistinguishable(t *testing.T) {
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {
 			t.Parallel()
-			h, calls := resourceRegistry(t, tt.opts, noteStore)
+			h, calls := resourceRegistry(t, &tt.opts, noteStore)
 
 			_, err := h.connect(t).ReadResource(t.Context(), &sdk.ReadResourceParams{URI: tt.uri})
 			var wire *jsonrpc.Error
@@ -543,12 +545,12 @@ func TestResourceFailuresAreIndistinguishable(t *testing.T) {
 
 func TestCatalogListsRegisteredOperations(t *testing.T) {
 	t.Parallel()
-	registry, audit := newRegistry(t, harnessOptions{})
+	registry, audit := newRegistry(t, &harnessOptions{})
 	countingTool(t, registry, nil)
 	if err := registry.AddResourceTemplate(validTemplate(), readResource); err != nil {
 		t.Fatalf("AddResourceTemplate() error = %v", err)
 	}
-	h := serve(t, registry, audit, harnessOptions{})
+	h := serve(t, registry, audit, &harnessOptions{})
 	session := h.connect(t)
 
 	tools, err := session.ListTools(t.Context(), nil)
@@ -583,13 +585,13 @@ func TestConcurrentCallsAreAuditedSeparately(t *testing.T) {
 	noScope.Scopes = nil
 	// Odd-numbered callers present a principal with no grant.
 	protector := fakeProtector{pick: func(r *http.Request) *identity.Principal {
-		if r.Header.Get("X-Test-Caller") == "denied" {
+		if r.Header.Get(callerHeader) == "denied" {
 			return noScope
 		}
 
 		return alice()
 	}}
-	opts := harnessOptions{protector: protector}
+	opts := &harnessOptions{protector: protector}
 	registry, audit := newRegistry(t, opts)
 	calls := countingTool(t, registry, nil)
 	h := serve(t, registry, audit, opts)

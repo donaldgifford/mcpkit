@@ -73,6 +73,8 @@ type Config struct {
 	// a client with no proxy configuration of its own. Redirects are never
 	// followed, whatever the client is configured to do.
 	HTTPClient *http.Client
+	// Observer, when set, is told the outcome of every credential check.
+	Observer Observer
 }
 
 // allowedAlgorithms are the asymmetric JWS algorithms a config may name.
@@ -103,6 +105,7 @@ type settings struct {
 	metadataPaths   []string
 	now             func() time.Time
 	client          *http.Client
+	observer        Observer
 }
 
 func (c *Config) validate() (*settings, error) {
@@ -140,6 +143,7 @@ func (c *Config) validate() (*settings, error) {
 		metadataPaths:   paths,
 		now:             now,
 		client:          fetchClient(c.HTTPClient),
+		observer:        c.Observer,
 	}, nil
 }
 

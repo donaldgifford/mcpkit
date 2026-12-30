@@ -32,6 +32,8 @@ type world struct {
 	issuer   *mcptest.Issuer
 	docs     *guarded
 	guardian *guarded
+	// checks records every credential check either resource made.
+	checks *checkLog
 }
 
 // guarded is a protected handler that records what reached it.
@@ -57,6 +59,7 @@ func newWorld(t *testing.T) *world {
 	network := mcptest.NewNetwork(t)
 	clock := mcptest.NewClock(testEpoch)
 	issuer := mcptest.NewIssuer(t, network, issuerURL, clock)
+	checks := &checkLog{}
 
 	newGuarded := func(resourceURL string, scopes []string) *guarded {
 		protection, err := resource.New(&resource.Config{
@@ -64,12 +67,14 @@ func newWorld(t *testing.T) *world {
 			RequiredScopes: scopes,
 			Issuers: []resource.Issuer{{
 				URL:            issuer.URL(),
+				Alias:          "lab",
 				Algorithms:     []string{"ES256"},
 				Profile:        resource.ProfileRFC9068,
 				ServiceClients: []string{"docs-reader"},
 			}},
 			Now:        clock.Now,
 			HTTPClient: network.Client(),
+			Observer:   checks,
 		})
 		if err != nil {
 			t.Fatalf("resource.New(%s) error = %v", resourceURL, err)
@@ -92,6 +97,7 @@ func newWorld(t *testing.T) *world {
 	return &world{
 		clock:    clock,
 		issuer:   issuer,
+		checks:   checks,
 		docs:     newGuarded(docsURL, []string{"docs:read"}),
 		guardian: newGuarded(guardianURL, []string{"compliance:read"}),
 	}

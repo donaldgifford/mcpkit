@@ -23,8 +23,11 @@ var ErrInvalidToken = errors.New("invalid token")
 
 // verifier turns a presented credential into a verified principal. The JWT
 // verifier below is the only implementation today.
+//
+// On success verify also returns the alias of the issuer the credential
+// came from. On failure the error is a *refusal.
 type verifier interface {
-	verify(ctx context.Context, token string) (*identity.Principal, error)
+	verify(ctx context.Context, token string) (principal *identity.Principal, issuer string, err error)
 }
 
 // jwtVerifier verifies signed JWT access tokens.
@@ -66,36 +69,74 @@ type accessClaims struct {
 	Scp      []string `json:"scp"`
 }
 
-func (v *jwtVerifier) verify(ctx context.Context, raw string) (*identity.Principal, error) {
-	principal, err := v.check(ctx, raw)
+func (v *jwtVerifier) verify(ctx context.Context, raw string) (*identity.Principal, string, error) {
+	token, issuer, err := v.identify(raw)
 	if err != nil {
-		return nil, fmt.Errorf("%w: %w", ErrInvalidToken, err)
+		outcome := OutcomeInvalid
+		if errors.Is(err, errUntrustedIssuer) {
+			outcome = OutcomeUnknownIssuer
+		}
+
+		return nil, "", refused(UnknownIssuer, outcome, err)
 	}
 
-	return principal, nil
+	principal, err := v.check(ctx, token, issuer)
+	if err != nil {
+		outcome := OutcomeInvalid
+		switch {
+		case errors.Is(err, errKeysUnavailable):
+			outcome = OutcomeKeysUnavailable
+		case errors.Is(err, errExpired):
+			outcome = OutcomeExpired
+		}
+
+		return nil, "", refused(issuer.config.alias, outcome, err)
+	}
+
+	return principal, issuer.config.alias, nil
 }
 
-func (v *jwtVerifier) check(ctx context.Context, raw string) (*identity.Principal, error) {
+// refused wraps a verification failure as [ErrInvalidToken] with its
+// telemetry labels.
+func refused(issuer string, outcome Outcome, cause error) error {
+	return &refusal{issuer: issuer, outcome: outcome, cause: fmt.Errorf("%w: %w", ErrInvalidToken, cause)}
+}
+
+// Failures that telemetry tells apart from an invalid token.
+var (
+	errUntrustedIssuer = errors.New("issuer is not trusted")
+	errExpired         = errors.New("token has expired")
+)
+
+// identify parses the token and finds the configured issuer it claims to
+// come from. Nothing in the token is trusted yet.
+func (v *jwtVerifier) identify(raw string) (*jwt.JSONWebToken, *trustedIssuer, error) {
 	token, err := jwt.ParseSigned(raw, v.algorithms)
 	if err != nil {
-		return nil, errors.New("not a signed JWT in an accepted algorithm")
+		return nil, nil, errors.New("not a signed JWT in an accepted algorithm")
 	}
 	if len(token.Headers) != 1 {
-		return nil, errors.New("token must have exactly one signature")
+		return nil, nil, errors.New("token must have exactly one signature")
 	}
-	header := token.Headers[0]
 
 	// The issuer is read before the signature is checked, only to choose
 	// which configured issuer's keys to use. Nothing else is trusted yet,
 	// and an issuer that is not configured causes no outbound request.
 	var unverified jwt.Claims
 	if err := token.UnsafeClaimsWithoutVerification(&unverified); err != nil {
-		return nil, errors.New("claims are not readable")
+		return nil, nil, errors.New("claims are not readable")
 	}
 	issuer, ok := v.issuers[unverified.Issuer]
 	if !ok {
-		return nil, errors.New("issuer is not trusted")
+		return nil, nil, errUntrustedIssuer
 	}
+
+	return token, issuer, nil
+}
+
+// check verifies a token against the issuer it claims.
+func (v *jwtVerifier) check(ctx context.Context, token *jwt.JSONWebToken, issuer *trustedIssuer) (*identity.Principal, error) {
+	header := token.Headers[0]
 
 	if !slices.Contains(issuer.config.algorithms, jose.SignatureAlgorithm(header.Algorithm)) {
 		return nil, errors.New("algorithm is not accepted from this issuer")
@@ -165,7 +206,7 @@ func (v *jwtVerifier) checkRegistered(claims *jwt.Claims) error {
 	if err := claims.ValidateWithLeeway(jwt.Expected{Time: v.now()}, clockSkew); err != nil {
 		switch {
 		case errors.Is(err, jwt.ErrExpired):
-			return errors.New("token has expired")
+			return errExpired
 		case errors.Is(err, jwt.ErrNotValidYet), errors.Is(err, jwt.ErrIssuedInTheFuture):
 			return errors.New("token is not valid yet")
 		default:

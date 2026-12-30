@@ -2,16 +2,20 @@
 #
 # Checks the package dependency rules from ADR-0001:
 #
-#   - The root package has no OAuth, JOSE, HCL or CLI dependency, so a host
-#     that only mounts the runtime does not link them.
+#   - The root package has no OAuth, JOSE, HCL, CLI or telemetry vendor
+#     dependency, so a host that only mounts the runtime does not link them.
+#   - Only the telemetry packages depend on a telemetry vendor.
 #   - No runtime package depends on the CLI or the generator.
 
 set -euo pipefail
 
 readonly MODULE="github.com/donaldgifford/mcpkit"
 
-# The runtime packages that exist so far. Add telemetry when it is created.
-readonly RUNTIME_PACKAGES=(. ./identity/... ./oauth/... ./mcptest/...)
+# Every package a host can import.
+readonly RUNTIME_PACKAGES=(. ./identity/... ./oauth/... ./mcptest/... ./telemetry/...)
+
+# Vendor telemetry libraries. Only ./telemetry/... may link them.
+readonly TELEMETRY_VENDORS='github.com/prometheus/|go\.opentelemetry\.io/'
 
 status=0
 
@@ -29,7 +33,12 @@ report() {
 
 root_deps="$(go list -deps .)"
 report "the root package must not depend on:" "$(
-  grep -E "go-jose|hashicorp/hcl|^${MODULE}/(oauth|cmd|internal/gen)(/|$)" <<<"${root_deps}" || true
+  grep -E "go-jose|hashicorp/hcl|${TELEMETRY_VENDORS}|^${MODULE}/(oauth|telemetry|cmd|internal/gen)(/|$)" <<<"${root_deps}" || true
+)"
+
+plain_deps="$(go list -deps ./identity/... ./oauth/... ./mcptest/...)"
+report "only the telemetry packages may depend on:" "$(
+  grep -E "${TELEMETRY_VENDORS}" <<<"${plain_deps}" || true
 )"
 
 runtime_deps="$(go list -deps "${RUNTIME_PACKAGES[@]}")"
