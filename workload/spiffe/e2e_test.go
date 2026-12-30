@@ -40,10 +40,11 @@ type whoAmI struct {
 	Workload string `json:"workload"`
 }
 
-// auditLog keeps the workload of every audited call.
+// auditLog keeps the workload and the reason of every audited call.
 type auditLog struct {
 	mu        sync.Mutex
 	workloads []string
+	reasons   []string
 }
 
 func (a *auditLog) Record(_ context.Context, event *mcpkit.AuditEvent) {
@@ -51,6 +52,7 @@ func (a *auditLog) Record(_ context.Context, event *mcpkit.AuditEvent) {
 	defer a.mu.Unlock()
 
 	a.workloads = append(a.workloads, event.Actor.WorkloadID)
+	a.reasons = append(a.reasons, event.Reason)
 }
 
 func (a *auditLog) last() string {
@@ -64,6 +66,37 @@ func (a *auditLog) last() string {
 	return a.workloads[len(a.workloads)-1]
 }
 
+// lastReason returns the reason of the newest audited decision.
+func (a *auditLog) lastReason() string {
+	a.mu.Lock()
+	defer a.mu.Unlock()
+
+	if len(a.reasons) == 0 {
+		return "no call was audited"
+	}
+
+	return a.reasons[len(a.reasons)-1]
+}
+
+// reasonWrongWorkload is why [onlyFor] denies.
+const reasonWrongWorkload = "wrong_workload"
+
+// onlyFor is a host policy of one rule: what next allows is allowed on
+// one workload and denied everywhere else. It stands in for a grant
+// bound to a workload; examples/lore has a fuller one.
+type onlyFor struct {
+	workload string
+	next     identity.Authorizer
+}
+
+func (o onlyFor) Decide(ctx context.Context, req *identity.Request) (identity.Decision, error) {
+	if req.Principal.Workload == nil || req.Principal.Workload.SPIFFEID != o.workload {
+		return identity.Decision{Reason: reasonWrongWorkload}, nil
+	}
+
+	return o.next.Decide(ctx, req)
+}
+
 // mounted is an MCP resource behind token verification and this
 // package's verifier, with one tool that says who the runtime thinks is
 // calling.
@@ -73,6 +106,8 @@ type mounted struct {
 	ca      *mcptest.WorkloadCA
 	audit   *auditLog
 	token   string
+	// bound, when set, is the one workload the host's policy serves.
+	bound string
 }
 
 func mount(t *testing.T) *mounted {
@@ -109,10 +144,13 @@ func (m *mounted) endpoint(t *testing.T, bundles x509bundle.Source, now func() t
 	t.Helper()
 
 	const permission = "whoami.read"
+	var policy identity.Authorizer = mcpkit.NewScopeAuthorizer(mcpkit.ScopeGrants{issuerURL: {"svc:read": {permission}}})
+	if m.bound != "" {
+		policy = onlyFor{workload: m.bound, next: policy}
+	}
 	registry, err := mcpkit.NewRegistry(&mcpkit.RegistryOptions{
 		Name: "svc", Version: "v0.0.0", Permissions: []string{permission},
-		Authorizer: mcpkit.NewScopeAuthorizer(mcpkit.ScopeGrants{issuerURL: {"svc:read": {permission}}}),
-		Audit:      m.audit, Now: now,
+		Authorizer: policy, Audit: m.audit, Now: now,
 	})
 	if err != nil {
 		t.Fatalf("NewRegistry() error = %v", err)
@@ -192,6 +230,19 @@ func (c claims) RoundTrip(r *http.Request) (*http.Response, error) {
 func (m *mounted) ask(t *testing.T, endpoint string, client *http.Client) string {
 	t.Helper()
 
+	seen, refusal := m.try(t, endpoint, client)
+	if refusal != "" {
+		t.Fatalf("CallTool(%s) was refused: %s", toolWhoAmI, refusal)
+	}
+
+	return seen
+}
+
+// try is ask for a call that may be denied: it returns the workload the
+// handler saw, or the refusal the client was given.
+func (m *mounted) try(t *testing.T, endpoint string, client *http.Client) (seen, refusal string) {
+	t.Helper()
+
 	withToken := mcptest.WithBearer(client, m.token)
 	withToken.Transport = claims{base: withToken.Transport}
 	session, err := sdk.NewClient(&sdk.Implementation{Name: "workload-test", Version: "v0.0.0"}, nil).Connect(t.Context(),
@@ -209,21 +260,24 @@ func (m *mounted) ask(t *testing.T, endpoint string, client *http.Client) string
 	// input or ignored; it is never evidence.
 	got, err := session.CallTool(t.Context(), &sdk.CallToolParams{Name: toolWhoAmI})
 	if err != nil {
-		t.Fatalf("CallTool(%s) error = %v", toolWhoAmI, err)
+		return "", err.Error()
 	}
-	if got.IsError || len(got.Content) != 1 {
+	if len(got.Content) != 1 {
 		t.Fatalf("CallTool(%s) = %+v, want one result", toolWhoAmI, got)
 	}
 	text, ok := got.Content[0].(*sdk.TextContent)
 	if !ok {
 		t.Fatalf("content type = %T, want *sdk.TextContent", got.Content[0])
 	}
+	if got.IsError {
+		return "", text.Text
+	}
 	var out whoAmI
 	if err := json.Unmarshal([]byte(text.Text), &out); err != nil {
 		t.Fatalf("result %s does not decode: %v", text.Text, err)
 	}
 
-	return out.Workload
+	return out.Workload, ""
 }
 
 // TestWhereTLSTerminatesDecidesWhoIsSeen is the evidence behind the

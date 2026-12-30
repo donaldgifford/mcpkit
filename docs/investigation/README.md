@@ -21,6 +21,6 @@ Design docs, plans, and implementation docs can reference investigations by ID
 | INV-0004 | Keycloak trial: service credentials, interactive authorization and registration | Concluded | 2026-12-30 | Donald Gifford | [0004-keycloak-trial-service-credentials-interactive-authorization.md](0004-keycloak-trial-service-credentials-interactive-authorization.md) |
 | INV-0005 | Docz issuer inventory: clients, consent, tokens, refresh and revocation | Concluded | 2026-12-30 | Donald Gifford | [0005-docz-issuer-inventory-clients-consent-tokens-refresh-and.md](0005-docz-issuer-inventory-clients-consent-tokens-refresh-and.md) |
 | INV-0006 | Consumer compatibility: Repo Guardian, Boop, Lore, SPT and Bros | Open | 2026-12-30 | Donald Gifford | [0006-consumer-compatibility-repo-guardian-boop-lore-spt-and-bros.md](0006-consumer-compatibility-repo-guardian-boop-lore-spt-and-bros.md) |
-| INV-0007 | SPIFFE workload evidence and where TLS terminates | Open | 2026-12-30 | Donald Gifford | [0007-spiffe-workload-evidence-and-where-tls-terminates.md](0007-spiffe-workload-evidence-and-where-tls-terminates.md) |
+| INV-0007 | SPIFFE workload evidence and where TLS terminates | Concluded | 2026-12-30 | Donald Gifford | [0007-spiffe-workload-evidence-and-where-tls-terminates.md](0007-spiffe-workload-evidence-and-where-tls-terminates.md) |
 <!-- markdownlint-restore -->
 <!-- END DOCZ AUTO-GENERATED -->

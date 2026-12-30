@@ -176,4 +176,4 @@ done
 echo "spire-trial: trust domain ${TRUST_DOMAIN} is ready"
 
 docker exec -e "MCPKIT_SPIRE_SOCKET=unix://${SOCKET}" "${AGENT}" \
-  /trial/spiffe.test -test.run '^TestSpireTrial$' -test.count=1 -test.v
+  /trial/spiffe.test -test.run '^(TestSpireTrial|TestSpireTrialGrant)$' -test.count=1 -test.v

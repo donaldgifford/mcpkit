@@ -48,6 +48,12 @@ const (
 	ReasonGrantRevoked = "grant_revoked"
 	ReasonGrantExpired = "grant_expired"
 	ReasonAboveCeiling = "above_ceiling"
+	// The three below are for a grant bound to a workload: the connection
+	// proved none, proved another, or proved the right one with evidence
+	// that has since run out.
+	ReasonNoWorkload      = "no_workload"
+	ReasonWrongWorkload   = "wrong_workload"
+	ReasonWorkloadExpired = "workload_expired"
 )
 
 // Person is someone who has signed in to Lore. The issuer is part of who
@@ -73,6 +79,11 @@ type Agent struct {
 	// grant ends.
 	GrantID      string
 	GrantExpires time.Time
+	// Workload is the SPIFFE ID of the one workload the grant is good on.
+	// When it is set, the agent's token is honored only on a connection
+	// that workload was verified on: the same token anywhere else is
+	// denied. When it is empty the grant is not bound to a workload.
+	Workload string
 }
 
 // Caller is what the policy knows about a verified principal: what it
@@ -138,6 +149,26 @@ func (p *Policy) AddAgents(agents ...Agent) {
 	}
 }
 
+// Bind makes an agent's grant good on one workload only, named by its
+// SPIFFE ID, in place of any workload it was bound to before. It reports
+// whether that happened: an agent the policy does not know cannot be
+// bound, and a grant cannot be unbound by binding it to nothing. The next
+// call counts, on a new connection or on one already open.
+func (p *Policy) Bind(issuer, clientID, spiffeID string) bool {
+	p.mu.Lock()
+	defer p.mu.Unlock()
+
+	key := [2]string{issuer, clientID}
+	agent, known := p.agents[key]
+	if !known || spiffeID == "" {
+		return false
+	}
+	agent.Workload = spiffeID
+	p.agents[key] = agent
+
+	return true
+}
+
 // Revoke ends a grant now. The next call under it is denied, on a new
 // connection or on one already open.
 func (p *Policy) Revoke(grantID string) {
@@ -173,6 +204,28 @@ func (p *Policy) Decide(_ context.Context, req *identity.Request) (identity.Deci
 	}
 
 	return decision, nil
+}
+
+// unproven returns why the workload verified on a connection does not
+// satisfy a grant bound to one, or "" when it does or the grant is not
+// bound. The match is exact: a grant names one workload, not a prefix or
+// a trust domain. Nothing but what the verifier put on the principal is
+// considered.
+func unproven(bound string, seen *identity.VerifiedWorkload, now time.Time) string {
+	switch {
+	case bound == "":
+		return ""
+	case seen == nil:
+		return ReasonNoWorkload
+	case seen.SPIFFEID != bound:
+		return ReasonWrongWorkload
+	case !now.Before(seen.NotAfter):
+		// The verifier refuses an expired certificate before a request
+		// gets here. This holds if a host wires one that does not.
+		return ReasonWorkloadExpired
+	}
+
+	return ""
 }
 
 // ceilingFor returns the entry of an agent's ceiling that a permission
@@ -228,6 +281,9 @@ func (p *Policy) resolve(principal *identity.Principal) (Caller, string) {
 			return Caller{}, ReasonGrantRevoked
 		case !p.now().Before(agent.GrantExpires):
 			return Caller{}, ReasonGrantExpired
+		}
+		if reason := unproven(agent.Workload, principal.Workload, p.now()); reason != "" {
+			return Caller{}, reason
 		}
 
 		// An agent sees the repositories of its owners that Lore's own

@@ -29,6 +29,10 @@ type Options struct {
 	Now func() time.Time
 	// Audit receives one event per call. It is optional.
 	Audit mcpkit.AuditSink
+	// Workload verifies the workload on a caller's TLS connection, for
+	// the agents whose grants are bound to one. It is optional: without
+	// it no caller has a workload, and such an agent is denied.
+	Workload resource.WorkloadVerifier
 }
 
 // Mount registers the tools, served from store under policy, and adds
@@ -79,6 +83,7 @@ func Mount(mux *http.ServeMux, opts *Options, store *Store, policy *Policy) erro
 		RequiredScopes: []string{ScopeRead},
 		Now:            now,
 		HTTPClient:     opts.HTTPClient,
+		Workload:       opts.Workload,
 	})
 	if err != nil {
 		return fmt.Errorf("lore: %w", err)

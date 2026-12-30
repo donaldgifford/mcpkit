@@ -19,6 +19,10 @@
 //     tools and a grant. It sees its owners' repositories that Lore's App
 //     is installed in. A grant that was revoked or has expired denies the
 //     next call, on an open connection too.
+//   - A grant can be bound to one workload, by SPIFFE ID. The agent's
+//     token is then honored only on a connection that workload was
+//     verified on, which takes a verifier in [Options]: the same token
+//     from another workload, or from none, is denied.
 //   - Everyone else is denied, with a reason from a fixed set and the
 //     revision of the policy, and the store is not read.
 //

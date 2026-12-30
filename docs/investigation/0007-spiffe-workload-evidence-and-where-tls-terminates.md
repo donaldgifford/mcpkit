@@ -1,7 +1,7 @@
 ---
 id: INV-0007
 title: "SPIFFE workload evidence and where TLS terminates"
-status: Open
+status: Concluded
 author: Donald Gifford
 created: 2026-12-30
 ---
@@ -23,6 +23,8 @@ created: 2026-12-30
   - [What resource protection does with it](#what-resource-protection-does-with-it)
   - [Where TLS terminates](#where-tls-terminates)
   - [Two workloads under SPIRE](#two-workloads-under-spire)
+  - [A grant bound to one workload](#a-grant-bound-to-one-workload)
+  - [Expiry, revocation and rotation](#expiry-revocation-and-rotation)
   - [Controls](#controls)
   - [What the dependency costs](#what-the-dependency-costs)
   - [Not verified](#not-verified)
@@ -107,7 +109,7 @@ The third row is deliberate. A caller that presents bad evidence is turned away,
 
 The token is verified first, so a caller without a valid token learns nothing about the workload check. A workload is never taken from a token: a host's own token verifier cannot set one, and whatever it sets is replaced.
 
-Requiring a workload is the host's policy, not the runtime's. A host that needs one denies a principal without it. The grant that does so is Phase 6 task 2.
+Requiring a workload is the host's policy, not the runtime's. A host that needs one denies a principal without it, as the grant below does.
 
 ### Where TLS terminates
 
@@ -138,6 +140,40 @@ The test process ran as user 0 and SPIRE gave it `spiffe://mcpkit.test/host`. It
 
 The two workloads are the same binary with the same token. Only the kernel's account of who is calling the agent differs.
 
+### A grant bound to one workload
+
+`examples/lore` is the host. Its policy already gave a service agent a grant with an expiry and a revocation. The grant can now name one workload by SPIFFE ID, and the agent's token is then honored only on a connection that workload was verified on. The match is exact: not a prefix, not a trust domain, not the same path in another accepted trust domain.
+
+One token string was used on every connection.
+
+| The agent's token arrives | Result | Audit reason and workload |
+| --- | --- | --- |
+| From the bound workload, directly or through TCP passthrough | Served | `agent_grant`, the bound workload |
+| From another workload of the same trust domain | Denied | `wrong_workload`, the other workload |
+| From a workload of the same name in another accepted trust domain | Denied | `wrong_workload`, that workload |
+| With no certificate | Denied | `no_workload`, none |
+| From the bound workload behind a terminating proxy with its own SVID | Denied | `wrong_workload`, the proxy |
+| From the bound workload behind a terminating proxy that presents nothing | Denied | `no_workload`, none |
+| With a certificate naming the bound workload from an authority with the wrong key | 403 before the policy | Not audited as a call |
+
+No denied call read the store, and the refusal the caller gets names neither the reason nor a workload. A person, and an agent whose grant is not bound, are served without a certificate as before.
+
+### Expiry, revocation and rotation
+
+| Event | Result |
+| --- | --- |
+| The SVID expires while its connection is open and the token is still valid | The next request on that connection is refused, and so is a new connection with it |
+| A new SVID for the same workload, same token | Served |
+| The grant is revoked while the bound workload has a connection open | Denied `grant_revoked` on that connection |
+| The grant expires, with a new token and a new SVID | Denied `grant_expired` |
+| The host binds the grant to a new workload | The old workload is denied `wrong_workload` on its open connection, and the new one is served |
+
+Evidence that is fresh does not keep a grant alive, and a grant that is alive does not make stale evidence count.
+
+The live trial repeated the core of this under SPIRE with a one-rule policy in the test, not Lore's. With the host serving `agent-a` only, the process run as user 1002 was denied with the same token and audited as `agent-b`, and a caller with no certificate was denied. The process run as user 1001 stayed until SPIRE replaced its 60 second SVID, and was served again on a new connection with the new one.
+
+One result is worth stating on its own. The replaced SVID was still accepted on a new connection until it expired, and answered 403 afterwards. Rotation is not revocation: an SVID is good for its whole lifetime, and only that lifetime and the grant's revocation bound a stolen key.
+
 ### Controls
 
 Each of these made the named tests fail, and was then reverted.
@@ -148,6 +184,11 @@ Each of these made the named tests fail, and was then reverted.
 | Trust the certificate's name without verifying the chain | The forged, expired and not-evidence cases |
 | Keep a workload a token verifier supplied | The principal test in `oauth/resource` |
 | Start the second workload as the first one's user | The live trial: SPIRE, the handler and the audit all named `agent-a` |
+| Ignore the binding in Lore's policy | The grant tests and the policy table |
+| Match the workload by prefix, or by path without the trust domain | The policy table |
+| Let a caller with no workload pass | The no-certificate and proxy rows |
+| Ignore evidence that has run out | The policy table |
+| Switch off the binding in the live trial | The live trial: the other workload and the caller with no certificate were served |
 
 ### What the dependency costs
 
@@ -162,14 +203,16 @@ Adding go-spiffe raised the minimum versions of `golang.org/x/sync`, `x/mod`, `x
 - Node attestation other than a join token, federation between trust domains, and rotation of the trust domain's own authority.
 - SPIRE releases other than 1.17.0.
 - A JWT-SVID. The verifier does not handle one.
-- Binding a grant to a workload, and expiry, revocation and rotation under that grant. These are Phase 6 task 2.
+- Lore's own policy against SPIRE-issued certificates. The live trial used a one-rule policy; Lore's was tested with the synthetic authority.
+- Revocation of a single SVID before it expires. Nothing here can do it, and SPIRE does not offer it.
+- A grant stored anywhere. The policy is in memory and the grant is a fixture.
 
 <!--docz:findings:end-->
 
 <!--docz:conclusion:start-->
 ## Conclusion
 
-The host names each of two workloads from its own X.509-SVID when both use one token, with a synthetic authority and with certificates issued by a real SPIRE agent. A certificate that does not verify is refused, and a caller without one is no workload. The host sees only the peer that terminated TLS with it.
+The host names each of two workloads from its own X.509-SVID when both use one token, with a synthetic authority and with certificates issued by a real SPIRE agent. A certificate that does not verify is refused, and a caller without one is no workload. The host sees only the peer that terminated TLS with it. A grant bound to one workload is denied to every other caller holding the same token, and ends with its own expiry or revocation whatever the evidence.
 
 **Answer:** Yes for direct connections and TCP passthrough. No for a client behind a proxy that terminates TLS: the host sees the proxy or nobody.
 
@@ -181,6 +224,7 @@ The host names each of two workloads from its own X.509-SVID when both use one t
 - Put a host that needs workload evidence where clients' TLS connections reach it unterminated, or behind a load balancer that passes TCP through.
 - Behind a terminating proxy, leave `Config.Workload` unset and deny the operations that need a workload. Do not read the workload from a header.
 - Have the listener request a client certificate. `tls.RequestClientCert` lets callers without one share the endpoint.
+- Bind a service agent's grant to the exact SPIFFE ID of its workload, and keep SVID lifetimes short: a replaced SVID stays good until it expires.
 - Repeat the trial on the isolated Talos workload with the Kubernetes attestor and the real ingress before relying on this in a deployment. That needs someone allowed to deploy there.
 
 <!--docz:recommendation:end-->
@@ -191,6 +235,7 @@ The host names each of two workloads from its own X.509-SVID when both use one t
 - [DESIGN-0003](../design/0003-policy-and-workloads.md): the workload roadmap and the proxy termination rule
 - [workload/spiffe](../../workload/spiffe/doc.go): the verifier and its statement of what a verified workload is
 - [workload/spiffe/e2e_test.go](../../workload/spiffe/e2e_test.go): the four paths
+- [examples/lore/workload_test.go](../../examples/lore/workload_test.go): the grant bound to a workload
 - [scripts/spire-trial.sh](../../scripts/spire-trial.sh): the reproducible live trial, run with `just spire-trial`
 - [workload/spiffe/spire_trial_test.go](../../workload/spiffe/spire_trial_test.go): the live assertions
 - [SPIFFE X.509-SVID](https://github.com/spiffe/spiffe/blob/main/standards/X509-SVID.md): the certificate profile

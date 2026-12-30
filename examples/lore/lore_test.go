@@ -2,6 +2,7 @@ package lore_test
 
 import (
 	"context"
+	"crypto/x509"
 	"encoding/json"
 	"fmt"
 	"net/http"
@@ -12,18 +13,24 @@ import (
 	"time"
 
 	sdk "github.com/modelcontextprotocol/go-sdk/mcp"
+	"github.com/spiffe/go-spiffe/v2/bundle/x509bundle"
+	"github.com/spiffe/go-spiffe/v2/spiffeid"
 
 	"github.com/donaldgifford/mcpkit"
 	"github.com/donaldgifford/mcpkit/examples/lore"
 	"github.com/donaldgifford/mcpkit/identity"
 	"github.com/donaldgifford/mcpkit/mcptest"
+	"github.com/donaldgifford/mcpkit/workload/spiffe"
 )
 
 const (
 	issuerA      = "https://id.example.test/realms/lab"
 	issuerB      = "https://login.example.test/realms/partners"
 	resourceHost = "lore.example.test"
-	personClient = "agent-app"
+
+	domainLab     = "lab.example.test"
+	domainPartner = "partner.example.test"
+	personClient  = "agent-app"
 
 	keyQuery  = "query"
 	keyLimit  = "limit"
@@ -60,14 +67,19 @@ func (a *auditLog) last(t *testing.T) mcpkit.AuditEvent {
 	return a.events[len(a.events)-1]
 }
 
-// world is the host on a private network with two disposable issuers.
+// world is the host on a private network with two disposable issuers
+// and two trust domains whose workloads it can verify.
 type world struct {
+	network *mcptest.Network
 	store   *lore.Store
 	policy  *lore.Policy
 	audit   *auditLog
 	clock   *mcptest.Clock
 	issuers map[string]*mcptest.Issuer
-	client  *http.Client
+	// client presents no certificate.
+	client *http.Client
+	// lab and partner issue the SVIDs the host accepts.
+	lab, partner *mcptest.WorkloadCA
 }
 
 func newWorld(t *testing.T) *world {
@@ -84,16 +96,24 @@ func newWorld(t *testing.T) *world {
 			issuerA: mcptest.NewIssuer(t, network, issuerA, clock),
 			issuerB: mcptest.NewIssuer(t, network, issuerB, clock),
 		},
-		client: network.Client(),
+		client:  network.Client(),
+		network: network,
+		lab:     mcptest.NewWorkloadCA(t, domainLab, clock),
+		partner: mcptest.NewWorkloadCA(t, domainPartner, clock),
+	}
+	verifier, err := spiffe.NewVerifier(x509bundle.NewSet(bundleOf(t, w.lab), bundleOf(t, w.partner)))
+	if err != nil {
+		t.Fatalf("NewVerifier() error = %v", err)
 	}
 
 	mux := http.NewServeMux()
-	err := lore.Mount(mux, &lore.Options{
+	err = lore.Mount(mux, &lore.Options{
 		Issuers:        []string{issuerA, issuerB},
 		ServiceClients: []string{lore.AgentBoop, lore.AgentShop, lore.AgentUndeclared},
 		HTTPClient:     network.Client(),
 		Now:            clock.Now,
 		Audit:          w.audit,
+		Workload:       verifier,
 	}, w.store, w.policy)
 	if err != nil {
 		t.Fatalf("Mount() error = %v", err)
@@ -132,28 +152,45 @@ func cmp(value, fallback string) string {
 	return value
 }
 
-// connect opens an official client session as c.
-func (w *world) connect(t *testing.T, c who) *sdk.ClientSession {
+// token mints an access token for c.
+func (w *world) token(t *testing.T, c who) string {
 	t.Helper()
 
 	scopes := c.scopes
 	if len(scopes) == 0 {
 		scopes = []string{lore.ScopeRead}
 	}
-	token := w.issuers[cmp(c.issuer, issuerA)].AccessToken(t, &mcptest.TokenSpec{
+
+	return w.issuers[cmp(c.issuer, issuerA)].AccessToken(t, &mcptest.TokenSpec{
 		Subject:  c.subject,
 		ClientID: cmp(c.client, personClient),
 		Audience: []string{lore.ResourceURL},
 		Scopes:   scopes,
 	})
-	client := sdk.NewClient(&sdk.Implementation{Name: "lore-test", Version: "v0.0.0"}, nil)
-	session, err := client.Connect(t.Context(), &sdk.StreamableClientTransport{
-		Endpoint:             lore.ResourceURL,
-		HTTPClient:           mcptest.WithBearer(w.client, token),
-		DisableStandaloneSSE: true,
-	}, nil)
+}
+
+// connect opens an official client session as c, on a connection that
+// presents no certificate.
+func (w *world) connect(t *testing.T, c who) *sdk.ClientSession {
+	t.Helper()
+
+	session, err := dial(t, lore.ResourceURL, w.client, w.token(t, c))
 	if err != nil {
 		t.Fatalf("Connect() as %s error = %v", c, err)
+	}
+
+	return session
+}
+
+// dial opens an official client session at endpoint with a token, over
+// whatever connections client makes.
+func dial(t *testing.T, endpoint string, client *http.Client, token string) (*sdk.ClientSession, error) {
+	t.Helper()
+
+	session, err := sdk.NewClient(&sdk.Implementation{Name: "lore-test", Version: "v0.0.0"}, nil).Connect(t.Context(),
+		&sdk.StreamableClientTransport{Endpoint: endpoint, HTTPClient: mcptest.WithBearer(client, token), DisableStandaloneSSE: true}, nil)
+	if err != nil {
+		return nil, err
 	}
 	t.Cleanup(func() {
 		// Closing after the server has stopped returns an error that says
@@ -161,7 +198,19 @@ func (w *world) connect(t *testing.T, c who) *sdk.ClientSession {
 		_ = session.Close()
 	})
 
-	return session
+	return session, nil
+}
+
+// bundleOf returns the trust bundle of a synthetic authority.
+func bundleOf(t *testing.T, ca *mcptest.WorkloadCA) *x509bundle.Bundle {
+	t.Helper()
+
+	domain, err := spiffeid.TrustDomainFromString(ca.TrustDomain())
+	if err != nil {
+		t.Fatalf("TrustDomainFromString(%q) error = %v", ca.TrustDomain(), err)
+	}
+
+	return x509bundle.FromX509Authorities(domain, []*x509.Certificate{ca.Authority()})
 }
 
 // call calls a tool and returns the JSON of its result, or the reason it
