@@ -210,7 +210,7 @@ Read [generator](../design/0004-generator.md).
 <!--docz:tasks:start-->
 #### Tasks
 
-- [ ] Add Boop listFindings and getRepositorySecurity fixtures. Verify existing generated model reuse where practical.
+- [x] Add Boop listFindings and getRepositorySecurity fixtures. Verify existing generated model reuse where practical. **Verified locally, synthetic.** `examples/boop` generates both operations from an unmodified copy of Boop's contract (source commit recorded beside it) with no change to the generator, and serves them to the official client from a scoped in-memory store that counts its reads. Model reuse was checked two ways. The two tools share one generated `Finding`. And an excerpt of Boop's own oapi-codegen models (same commit) is what the store takes and returns: tests show the two sets of models describe the same JSON, property by property, and that the adapter's field-by-field mapping keeps it, including absent, null and zero values. They are different Go types (`Id` and `ID`, `int` and `int64`), so a host maps between them; it cannot pass its own types through. One difference is recorded: Boop's model encodes a required list left nil as null, and the adapter sends an empty list. Negative controls: a dropped field, a lost optional number, a dropped filter and a changed tag in the host's model each failed the suites. Nothing was run against Boop itself.
 - [ ] Add separate Lore person and service catalogs following [policy](../design/0003-policy-and-workloads.md). Use proposal fixtures only.
 - [ ] Record SPT readiness and verify the correct Bros repository before scoping either integration.
 

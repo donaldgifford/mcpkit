@@ -46,13 +46,14 @@ rules:
     min-spaces-inside: 0
     max-spaces-inside: 1
 
-# examples/guardian/api/openapi.yaml is an unmodified copy of another
-# repository's contract, kept byte for byte so it can be compared with its
-# source. Its style is that repository's.
+# The contracts under examples/ are unmodified copies of other
+# repositories' contracts, kept byte for byte so each can be compared with
+# its source. Their style is those repositories'.
 ignore: |-
   node_modules/
   vendor/
   .git/
   .github/
   build/
+  examples/boop/api/openapi.yaml
   examples/guardian/api/openapi.yaml

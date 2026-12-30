@@ -15,7 +15,7 @@ coverage_out      := "coverage.out"
 allowed_licenses  := "Apache-2.0,MIT,BSD-2-Clause,BSD-3-Clause,ISC,MPL-2.0"
 goimports_local   := "github.com/" + project_owner
 # Binding files whose generated output is committed.
-binding_files     := "examples/guardian/mcpkit.hcl internal/gen/shapes/mcpkit.hcl"
+binding_files     := "examples/boop/mcpkit.hcl examples/guardian/mcpkit.hcl internal/gen/shapes/mcpkit.hcl"
 
 # Version info derived from git; falls back to dev when not in a repo or tag-less.
 commit_hash := `git rev-parse --short HEAD 2>/dev/null || echo unknown`

@@ -38,8 +38,9 @@ tools. `generate` writes a `Service` interface for the host to implement, a
 `Register` function and a contract test. `check` exits 1 when the committed
 output is out of date or was edited by hand. An operation the binding file does
 not select produces nothing. [`examples/guardian`](examples/guardian) is a host
-built on generated bindings, and `internal/gen`'s package documentation lists
-the contract shapes format 1 accepts.
+built on generated bindings, [`examples/boop`](examples/boop) is one that keeps
+the models it already generates from the same contract, and `internal/gen`'s
+package documentation lists the contract shapes format 1 accepts.
 
 ## What it will provide
 

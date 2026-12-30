@@ -144,6 +144,7 @@ jobs:
       # their contracts today. The list is the justfile's binding_files.
       - name: Check the generated bindings
         run: |
+          go run ./cmd/mcpkit check examples/boop/mcpkit.hcl
           go run ./cmd/mcpkit check examples/guardian/mcpkit.hcl
           go run ./cmd/mcpkit check internal/gen/shapes/mcpkit.hcl
 

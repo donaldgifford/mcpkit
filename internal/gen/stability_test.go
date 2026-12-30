@@ -36,6 +36,15 @@ func readFixture(t *testing.T, root, source string) fixture {
 	return fixture{config: string(config), contract: string(contract), source: source}
 }
 
+// fixtures are the committed contracts these tests regenerate.
+var fixtures = map[string]func(*testing.T) fixture{"boop": boopFixture, "guardian": guardianFixture, "shapes": shapesFixture}
+
+func boopFixture(t *testing.T) fixture {
+	t.Helper()
+
+	return readFixture(t, filepath.Join("..", "..", "examples", "boop"), "api/openapi.yaml")
+}
+
 func guardianFixture(t *testing.T) fixture {
 	t.Helper()
 
@@ -101,7 +110,7 @@ func firstDifference(got, want []byte) string {
 func TestSecondGenerationIsByteIdentical(t *testing.T) {
 	t.Parallel()
 
-	for name, load := range map[string]func(*testing.T) fixture{"guardian": guardianFixture, "shapes": shapesFixture} {
+	for name, load := range fixtures {
 		t.Run(name, func(t *testing.T) {
 			t.Parallel()
 
@@ -176,7 +185,7 @@ func reverseMappings(t *testing.T, src string) string {
 func TestOutputDoesNotDependOnOrder(t *testing.T) {
 	t.Parallel()
 
-	for name, load := range map[string]func(*testing.T) fixture{"guardian": guardianFixture, "shapes": shapesFixture} {
+	for name, load := range fixtures {
 		t.Run(name, func(t *testing.T) {
 			t.Parallel()
 
@@ -250,7 +259,7 @@ const addedEndpoints = `
 func TestAnAddedEndpointStaysHidden(t *testing.T) {
 	t.Parallel()
 
-	for name, load := range map[string]func(*testing.T) fixture{"guardian": guardianFixture, "shapes": shapesFixture} {
+	for name, load := range fixtures {
 		t.Run(name, func(t *testing.T) {
 			t.Parallel()
 

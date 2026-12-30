@@ -52,6 +52,7 @@ examples/         # small compilable consumers of the public API
 examples/readers/ # two resources, one issuer: the access-matrix test lives here
 examples/doczshape/  # one host mounted with the SDK and with mcpkit, compared
 examples/guardian/   # generated bindings for a copy of the Repo Guardian contract, behind a fake
+examples/boop/       # the same for Boop, keeping an excerpt of its own oapi-codegen models
 docs/             # docz documents: rfc, adr, design, impl, investigation
 ```
 

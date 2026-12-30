@@ -17,6 +17,7 @@ var committed = []struct {
 }{
 	{name: "the synthetic shapes contract", root: "shapes"},
 	{name: "the Repo Guardian contract", root: filepath.Join("..", "..", "examples", "guardian")},
+	{name: "the Boop contract", root: filepath.Join("..", "..", "examples", "boop")},
 }
 
 func TestCommittedBindingsAreCurrent(t *testing.T) {
