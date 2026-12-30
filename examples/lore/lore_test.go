@@ -716,3 +716,43 @@ func TestRevocationCountsOnAnOpenConnection(t *testing.T) {
 		t.Errorf("the other agent was refused after the revocation: %s", refusal)
 	}
 }
+
+// TestPolicyAllowsNoWrite checks that the host's policy, like the
+// runtime, refuses every effect but a read, for callers it serves
+// otherwise.
+func TestPolicyAllowsNoWrite(t *testing.T) {
+	t.Parallel()
+
+	policy := lore.SyntheticPolicy(issuerA, issuerB, epoch, func() time.Time { return epoch })
+	callers := []identity.Principal{
+		{Issuer: issuerA, Subject: lore.Alice, ClientID: personClient, Kind: identity.KindUser, Scopes: []string{lore.ScopeRead, lore.ScopePropose}},
+		{Issuer: issuerA, Subject: lore.AgentBoop, ClientID: lore.AgentBoop, Kind: identity.KindService, Scopes: []string{lore.ScopeRead}},
+	}
+	for i := range callers {
+		for _, effect := range []identity.Effect{mcpkit.EffectRead, "write", "destructive", ""} {
+			got, err := policy.Decide(t.Context(), &identity.Request{
+				Principal: callers[i], Tool: lore.ToolSearch, Permission: lore.PermissionThreads, Effect: effect,
+			})
+			if err != nil {
+				t.Fatalf("Decide() error = %v", err)
+			}
+			if effect == mcpkit.EffectRead {
+				if !got.Allowed {
+					t.Errorf("Decide(%s, read) was denied for %q, want it allowed", callers[i].Subject, got.Reason)
+				}
+
+				continue
+			}
+			if got.Allowed || got.Reason != mcpkit.ReasonEffectNotAllowed {
+				t.Errorf(
+					"Decide(%s, %q) = %t, %q, want it denied for %q",
+					callers[i].Subject,
+					effect,
+					got.Allowed,
+					got.Reason,
+					mcpkit.ReasonEffectNotAllowed,
+				)
+			}
+		}
+	}
+}
