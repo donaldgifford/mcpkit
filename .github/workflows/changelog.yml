@@ -15,9 +15,11 @@ jobs:
           fetch-depth: 0
           fetch-tags: true
       - name: Set up mise
-        uses: jdx/mise-action@v4
+        uses: jdx/mise-action@v5
         with:
           experimental: true
+          # Only git-cliff is needed here; skip the rest of mise.toml.
+          install_args: git-cliff
       - name: Generate fresh CHANGELOG
         run: |
           git fetch --tags --force origin

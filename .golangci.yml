@@ -87,7 +87,6 @@ linters:
 
     # Style & Conventions
     - godot  # Comments should end with periods
-    - goheader  # License header
 
   settings:
     # Error handling

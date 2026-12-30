@@ -17,7 +17,7 @@ updates:
     labels:
       - security
       - dependencies
-      - github_actions
+      - ci
     assignees:
       - donaldgifford
     groups:

@@ -20,8 +20,8 @@ Use [GitHub Issues](https://github.com/donaldgifford/mcpkit/issues) for:
   and the error you saw
 - **Feature requests** — describe the problem you are trying to solve, not just
   the solution you have in mind
-- For larger proposals, open an RFC document via `docz create rfc` and
-  link it from the issue.
+- For larger proposals, open an RFC document via `docz create rfc` and link it
+  from the issue.
 
 ## Development Setup
 

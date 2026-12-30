@@ -13,4 +13,5 @@ this project adheres to [Semantic Versioning](https://semver.org/).
 
 - Adapt the service scaffold for a library and CLI module
 - Pin tool versions and hold Go on the 1.26 line
+- Update actions, pin CI tools and trim unused tooling
 

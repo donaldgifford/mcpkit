@@ -105,10 +105,16 @@ lint-config:
 lint-actions:
     @actionlint
 
-# Lint markdown
+# Lint markdown, and check prettier formatting outside docs/
 [group('lint')]
 lint-md:
     @markdownlint-cli2 "**/*.md" "#CHANGELOG.md"
+    @prettier --check "**/*.md"
+
+# Format markdown with prettier (docs/ and CHANGELOG.md are ignored)
+[group('lint')]
+fmt-md:
+    @prettier --write "**/*.md"
 
 # Lint YAML
 [group('lint')]
