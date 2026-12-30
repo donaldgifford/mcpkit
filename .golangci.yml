@@ -20,6 +20,10 @@ version: "2"
 run:
   timeout: 5m
   tests: true
+  # The live Keycloak trial is behind this tag. Linting with it keeps that
+  # file compiling; it changes no other package.
+  build-tags:
+    - keycloak
   relative-path-mode: wd
   allow-parallel-runners: true
 

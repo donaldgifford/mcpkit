@@ -141,7 +141,7 @@ Read [runtime](../design/0001-runtime.md), [OAuth](../design/0002-oauth-oidc.md)
 
 - [x] Implement telemetry, shared limiter injection, typed errors and fixed versus caller-dependent catalog rules.
 - [x] Build a Docz-shaped fixture. Compare old and new HTTP behavior. Keep the existing issuer behind a host verifier adapter. Verified locally against a reconstruction of Docz written from its source, with synthetic data; not against a running Docz ([INV-0003](../investigation/0003-docz-shaped-fixture-sdk-direct-and-mcpkit-handlers-compared.md)).
-- [ ] Run a disposable Keycloak trial for service credentials and interactive authorization separately. Record resource indicator and client registration results.
+- [x] Run a disposable Keycloak trial for service credentials and interactive authorization separately. Record resource indicator and client registration results. Verified live against a local disposable Keycloak 26.7.3, with the interactive flow driven by a test and not by an MCP client ([INV-0004](../investigation/0004-keycloak-trial-service-credentials-interactive-authorization.md)).
 
 <!--docz:tasks:end-->
 

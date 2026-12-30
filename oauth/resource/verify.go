@@ -67,6 +67,9 @@ type accessClaims struct {
 	ClientID string   `json:"client_id"`
 	Scope    string   `json:"scope"`
 	Scp      []string `json:"scp"`
+	// AuthorizedParty and Type are read only for [ProfileKeycloak].
+	AuthorizedParty string `json:"azp"`
+	Type            string `json:"typ"`
 }
 
 func (v *jwtVerifier) verify(ctx context.Context, raw string) (*identity.Principal, string, error) {
@@ -141,7 +144,7 @@ func (v *jwtVerifier) check(ctx context.Context, token *jwt.JSONWebToken, issuer
 	if !slices.Contains(issuer.config.algorithms, jose.SignatureAlgorithm(header.Algorithm)) {
 		return nil, errors.New("algorithm is not accepted from this issuer")
 	}
-	if err := checkProfile(issuer.config.profile, &header); err != nil {
+	if err := checkHeader(issuer.config.profile, &header); err != nil {
 		return nil, err
 	}
 	if header.KeyID == "" {
@@ -161,11 +164,14 @@ func (v *jwtVerifier) check(ctx context.Context, token *jwt.JSONWebToken, issuer
 		return nil, errors.New("signature does not verify")
 	}
 
+	if err := checkMarker(issuer.config.profile, &access); err != nil {
+		return nil, err
+	}
 	if err := v.checkRegistered(&registered); err != nil {
 		return nil, err
 	}
 
-	kind, err := callerKind(issuer.config, registered.Subject, access.ClientID)
+	kind, clientID, err := caller(issuer.config, registered.Subject, &access)
 	if err != nil {
 		return nil, err
 	}
@@ -173,27 +179,83 @@ func (v *jwtVerifier) check(ctx context.Context, token *jwt.JSONWebToken, issuer
 	return &identity.Principal{
 		Issuer:   issuer.config.url,
 		Subject:  registered.Subject,
-		ClientID: access.ClientID,
+		ClientID: clientID,
 		Kind:     kind,
 		Scopes:   access.scopes(),
 	}, nil
 }
 
-// checkProfile requires the issuer profile's access token marker. Without
-// it, an ID token signed by the same key for an overlapping audience would
-// be accepted.
-func checkProfile(profile Profile, header *jose.Header) error {
-	if profile != ProfileRFC9068 {
+// Every profile has an access token marker. Without one, an ID token
+// signed by the same key for an overlapping audience would be accepted.
+// checkHeader requires a marker carried in the JOSE header, which can be
+// refused before any key is fetched. checkMarker requires one carried in
+// the claims, which are trusted only once the signature has verified.
+
+var errNotAccessToken = errors.New("token is not typed as an access token")
+
+func checkHeader(profile Profile, header *jose.Header) error {
+	switch profile {
+	case ProfileRFC9068:
+		typ, _ := header.ExtraHeaders[jose.HeaderType].(string) //nolint:errcheck // a missing or non-string typ is the empty string
+		typ = strings.TrimPrefix(strings.ToLower(typ), "application/")
+		if typ != "at+jwt" {
+			return errNotAccessToken
+		}
+
+		return nil
+	case ProfileKeycloak:
+		return nil
+	default:
 		return errors.New("issuer has no access token profile")
 	}
+}
 
-	typ, _ := header.ExtraHeaders[jose.HeaderType].(string) //nolint:errcheck // a missing or non-string typ is the empty string
-	typ = strings.TrimPrefix(strings.ToLower(typ), "application/")
-	if typ != "at+jwt" {
-		return errors.New("token is not typed as an access token")
+func checkMarker(profile Profile, access *accessClaims) error {
+	if profile == ProfileKeycloak && access.Type != "Bearer" {
+		return errNotAccessToken
 	}
 
 	return nil
+}
+
+// caller classifies the caller under the issuer's profile and returns its
+// kind and client ID.
+func caller(issuer *issuerConfig, subject string, access *accessClaims) (identity.Kind, string, error) {
+	if issuer.profile == ProfileKeycloak {
+		return keycloakCaller(issuer, subject, access)
+	}
+	kind, err := callerKind(issuer, subject, access.ClientID)
+
+	return kind, access.ClientID, err
+}
+
+// keycloakCaller classifies a Keycloak caller. The client is the
+// authorized party. Keycloak adds "client_id" only to a token a client
+// obtained for itself, so that claim, and not the client's name, is what
+// separates a service from a user who signed in through the same client.
+func keycloakCaller(issuer *issuerConfig, subject string, access *accessClaims) (identity.Kind, string, error) {
+	client := access.AuthorizedParty
+	switch {
+	case subject == "":
+		return "", "", errors.New("token has no subject")
+	case client == "":
+		return "", "", errors.New("token has no authorized party")
+	case access.ClientID != "" && access.ClientID != client:
+		return "", "", errors.New("client ID and authorized party differ")
+	}
+
+	listed := slices.Contains(issuer.serviceClients, client)
+	forItself := access.ClientID != ""
+	switch {
+	case listed && forItself:
+		return identity.KindService, client, nil
+	case listed:
+		return "", "", errors.New("service client presented a user's token")
+	case forItself:
+		return "", "", errors.New("client acting for itself is not a configured service client")
+	default:
+		return identity.KindUser, client, nil
+	}
 }
 
 func (v *jwtVerifier) checkRegistered(claims *jwt.Claims) error {

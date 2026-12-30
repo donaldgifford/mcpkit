@@ -136,6 +136,11 @@ diff-check:
 deps-check:
     @./scripts/deps-check.sh
 
+# Run the live Keycloak trial against a disposable local container (needs docker)
+[group('test')]
+keycloak-trial:
+    @./scripts/keycloak-trial.sh
+
 # Format code with gofmt + goimports
 [group('lint')]
 fmt:

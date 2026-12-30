@@ -24,6 +24,17 @@ type Profile string
 // "typ" header is "at+jwt", and "sub" and "client_id" are present.
 const ProfileRFC9068 Profile = "rfc9068"
 
+// ProfileKeycloak is how Keycloak marks an access token. The "typ" claim is
+// "Bearer", where an ID token's is "ID". The client is in "azp". A token a
+// client obtained for itself, with the client credentials grant, also
+// carries "client_id"; a token issued to a user through the same client
+// does not. Keycloak sets the JOSE "typ" header to "JWT" on every token, so
+// the header says nothing. Observed with Keycloak 26.7.
+//
+// The subject of a service token is Keycloak's ID for the client's service
+// account, not the client ID.
+const ProfileKeycloak Profile = "keycloak-access"
+
 // Issuer is one authorization server whose access tokens are accepted.
 type Issuer struct {
 	// URL is the issuer identifier. A token's "iss" claim must equal it
@@ -42,8 +53,11 @@ type Issuer struct {
 	// the issuer's own host.
 	JWKSURL string
 	// ServiceClients are the client IDs that act for themselves. A token
-	// from one of them is a service principal and its subject must equal
-	// its client ID. A token from any other client is a user principal.
+	// from one of them is a service principal, and the token must show the
+	// client obtained it for itself: with [ProfileRFC9068] its subject is
+	// the client ID, and with [ProfileKeycloak] it carries "client_id". A
+	// token from any other client is a user principal. A token that fits
+	// neither is refused.
 	ServiceClients []string
 }
 
@@ -268,7 +282,7 @@ func (i *Issuer) validate(position int) (issuerConfig, error) {
 		algorithms = append(algorithms, alg)
 	}
 
-	if i.Profile != ProfileRFC9068 {
+	if i.Profile != ProfileRFC9068 && i.Profile != ProfileKeycloak {
 		return issuerConfig{}, fmt.Errorf("profile %q is not a known access token profile", i.Profile)
 	}
 
