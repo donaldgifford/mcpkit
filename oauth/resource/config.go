@@ -57,7 +57,18 @@ type Config struct {
 	// ResourceName is a human-readable name shown to users during consent.
 	ResourceName string
 	// Issuers are the authorization servers trusted for this resource.
+	// Set Issuers or Verifier, not both.
 	Issuers []Issuer
+	// Verifier replaces the built-in token verification with the host's
+	// own. Use it to put an existing issuer and its verification code
+	// behind this package's challenge, metadata and scope gate without
+	// changing how tokens are checked. AuthorizationServers is then
+	// required.
+	Verifier Verifier
+	// AuthorizationServers are the issuer URLs to advertise in the
+	// metadata when Verifier is set. With Issuers they are taken from the
+	// issuer configuration and this must be empty.
+	AuthorizationServers []string
 	// RequiredScopes are the OAuth scopes every caller must hold to reach
 	// the endpoint at all. A verified caller missing one gets a 403.
 	RequiredScopes []string
@@ -100,6 +111,8 @@ type settings struct {
 	resource        *url.URL
 	resourceName    string
 	issuers         []issuerConfig
+	servers         []string
+	hostVerifier    Verifier
 	requiredScopes  []string
 	scopesSupported []string
 	metadataPaths   []string
@@ -113,7 +126,7 @@ func (c *Config) validate() (*settings, error) {
 	if err != nil {
 		return nil, fmt.Errorf("resource: %w", err)
 	}
-	issuers, err := validateIssuers(c.Issuers)
+	issuers, servers, err := c.validateTrust()
 	if err != nil {
 		return nil, err
 	}
@@ -138,6 +151,8 @@ func (c *Config) validate() (*settings, error) {
 		resource:        resourceURL,
 		resourceName:    c.ResourceName,
 		issuers:         issuers,
+		servers:         servers,
+		hostVerifier:    c.Verifier,
 		requiredScopes:  slices.Clone(c.RequiredScopes),
 		scopesSupported: slices.Clone(supported),
 		metadataPaths:   paths,
@@ -145,6 +160,40 @@ func (c *Config) validate() (*settings, error) {
 		client:          fetchClient(c.HTTPClient),
 		observer:        c.Observer,
 	}, nil
+}
+
+// validateTrust checks the one way tokens are trusted, configured issuers
+// or a host verifier, and returns the issuers and the authorization
+// server URLs to advertise.
+func (c *Config) validateTrust() (issuers []issuerConfig, servers []string, err error) {
+	if c.Verifier == nil {
+		if len(c.AuthorizationServers) > 0 {
+			return nil, nil, errors.New("authorization servers are taken from the issuers; set them only with a verifier")
+		}
+		issuers, err = validateIssuers(c.Issuers)
+		if err != nil {
+			return nil, nil, err
+		}
+		for i := range issuers {
+			servers = append(servers, issuers[i].url)
+		}
+
+		return issuers, servers, nil
+	}
+
+	if len(c.Issuers) > 0 {
+		return nil, nil, errors.New("set issuers or a verifier, not both")
+	}
+	if len(c.AuthorizationServers) == 0 {
+		return nil, nil, errors.New("a verifier needs at least one authorization server to advertise")
+	}
+	for _, server := range c.AuthorizationServers {
+		if _, err := parseHTTPS(server); err != nil {
+			return nil, nil, fmt.Errorf("authorization server: %w", err)
+		}
+	}
+
+	return nil, slices.Clone(c.AuthorizationServers), nil
 }
 
 func validateIssuers(configured []Issuer) ([]issuerConfig, error) {

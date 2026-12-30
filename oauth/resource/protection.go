@@ -29,13 +29,9 @@ func New(cfg *Config) (*Protection, error) {
 		return nil, fmt.Errorf("resource config: %w", err)
 	}
 
-	servers := make([]string, 0, len(s.issuers))
-	for i := range s.issuers {
-		servers = append(servers, s.issuers[i].url)
-	}
 	metadata, err := json.Marshal(protectedResourceMetadata{
 		Resource:               s.resource.String(),
-		AuthorizationServers:   servers,
+		AuthorizationServers:   s.servers,
 		ScopesSupported:        s.scopesSupported,
 		BearerMethodsSupported: []string{"header"},
 		ResourceName:           s.resourceName,
@@ -44,9 +40,14 @@ func New(cfg *Config) (*Protection, error) {
 		return nil, fmt.Errorf("encode metadata: %w", err)
 	}
 
+	var check verifier = &hostAdapter{host: s.hostVerifier}
+	if s.hostVerifier == nil {
+		check = newJWTVerifier(s)
+	}
+
 	return &Protection{
 		settings:    s,
-		verifier:    newJWTVerifier(s),
+		verifier:    check,
 		metadataURL: s.resource.Scheme + "://" + s.resource.Host + s.metadataPaths[0],
 		metadata:    metadata,
 	}, nil

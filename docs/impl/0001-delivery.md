@@ -140,7 +140,7 @@ Read [runtime](../design/0001-runtime.md), [OAuth](../design/0002-oauth-oidc.md)
 #### Tasks
 
 - [x] Implement telemetry, shared limiter injection, typed errors and fixed versus caller-dependent catalog rules.
-- [ ] Build a Docz-shaped fixture. Compare old and new HTTP behavior. Keep the existing issuer behind a host verifier adapter.
+- [x] Build a Docz-shaped fixture. Compare old and new HTTP behavior. Keep the existing issuer behind a host verifier adapter. Verified locally against a reconstruction of Docz written from its source, with synthetic data; not against a running Docz ([INV-0003](../investigation/0003-docz-shaped-fixture-sdk-direct-and-mcpkit-handlers-compared.md)).
 - [ ] Run a disposable Keycloak trial for service credentials and interactive authorization separately. Record resource indicator and client registration results.
 
 <!--docz:tasks:end-->

@@ -30,8 +30,15 @@ const EffectRead = identity.EffectRead
 type Tool struct {
 	// Name is the tool name clients call. It must be unique in a registry.
 	Name string
+	// Title is a short human-readable name for the tool. It is optional.
+	Title string
 	// Description tells a model what the tool does.
 	Description string
+	// ClosedWorld says the tool reads only the host's own data and reaches
+	// nothing outside it, such as the web. Clients are told so with the
+	// open-world hint set to false. Left false, the hint is omitted and a
+	// client assumes an open world.
+	ClosedWorld bool
 	// Permission is the permission a caller needs. It must be one of the
 	// registry's declared permissions.
 	Permission string
@@ -48,7 +55,19 @@ type Tool struct {
 // the verified principal, readable with identity.FromContext, and is
 // canceled when the request is. The handler must enforce object visibility
 // itself and return [ErrNotFound] for anything the caller may not see.
+//
+// The client receives the output as structured content, and beside it one
+// text block: the output's JSON, or what the output's ResultText method
+// returns when it implements [ResultTexter].
 type ToolHandler[I, O any] func(ctx context.Context, input I) (O, error)
+
+// ResultTexter is implemented by a tool output that supplies the text block
+// sent beside its structured content. Without it the text is the output's
+// JSON. Use it when the readable form of a result is not its JSON, for
+// example a document whose text is markdown.
+type ResultTexter interface {
+	ResultText() string
+}
 
 // ResourceTemplate describes a family of readable resources.
 type ResourceTemplate struct {
@@ -85,6 +104,9 @@ type RegistryOptions struct {
 	// Name and Version identify the server to clients. Name is required.
 	Name    string
 	Version string
+	// Instructions tells a client's model how to use the server. It is
+	// optional.
+	Instructions string
 	// Permissions declares every permission an operation may be registered
 	// with. Registering with any other permission fails, which catches a
 	// misspelled permission at startup instead of as a silent denial.
@@ -194,6 +216,7 @@ func NewRegistry(opts *RegistryOptions) (*Registry, error) {
 		server := sdk.NewServer(
 			&sdk.Implementation{Name: opts.Name, Version: opts.Version},
 			&sdk.ServerOptions{
+				Instructions:              opts.Instructions,
 				SupportedProtocolVersions: []string{ProtocolVersion},
 				SetCacheable:              r.setCacheable,
 			},
@@ -306,12 +329,18 @@ func AddTool[I, O any](r *Registry, t *Tool, fn ToolHandler[I, O]) error {
 		}
 		recordOutcome(ctx, OutcomeOK)
 
+		if texter, ok := any(output).(ResultTexter); ok {
+			// The SDK keeps supplied content and adds the structured
+			// output beside it.
+			return &sdk.CallToolResult{Content: []sdk.Content{&sdk.TextContent{Text: texter.ResultText()}}}, output, nil
+		}
+
 		return nil, output, nil
 	}
 	// The SDK panics when it cannot infer a schema from I or O. That is a
 	// registration mistake, so it is reported as one.
 	err := r.register(&op, func(server *sdk.Server) {
-		sdk.AddTool(server, &sdk.Tool{Name: t.Name, Description: t.Description}, handler)
+		sdk.AddTool(server, describe(t), handler)
 	})
 	if err != nil {
 		return fmt.Errorf("tool %q: %w", t.Name, err)
@@ -321,6 +350,23 @@ func AddTool[I, O any](r *Registry, t *Tool, fn ToolHandler[I, O]) error {
 	r.names[t.Name] = struct{}{}
 
 	return nil
+}
+
+// describe returns the SDK description of t, with the behavior hints its
+// effect implies.
+func describe(t *Tool) *sdk.Tool {
+	annotations := &sdk.ToolAnnotations{Title: t.Title}
+	if t.Effect == EffectRead {
+		// A read changes nothing, so repeating it changes nothing either.
+		annotations.ReadOnlyHint = true
+		annotations.IdempotentHint = true
+	}
+	if t.ClosedWorld {
+		closed := false
+		annotations.OpenWorldHint = &closed
+	}
+
+	return &sdk.Tool{Name: t.Name, Title: t.Title, Description: t.Description, Annotations: annotations}
 }
 
 // AddResourceTemplate registers a family of readable resources.

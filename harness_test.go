@@ -114,6 +114,8 @@ type harnessOptions struct {
 	// preAuth and perPrincipal are the limiters, when a test sets them.
 	preAuth      mcpkit.Limiter
 	perPrincipal mcpkit.Limiter
+	// instructions is the registry's guidance for a client's model.
+	instructions string
 }
 
 // callerHeader carries the label byCaller chooses a principal from. It
@@ -142,14 +144,15 @@ func newRegistry(t *testing.T, opts *harnessOptions) (*mcpkit.Registry, *auditLo
 	}
 	audit := &auditLog{}
 	registry, err := mcpkit.NewRegistry(&mcpkit.RegistryOptions{
-		Name:        "harness",
-		Version:     "v0.0.0",
-		Permissions: []string{permissionRead},
-		Authorizer:  authorizer,
-		Audit:       audit,
-		Now:         func() time.Time { return testEpoch },
-		CatalogTTL:  opts.catalogTTL,
-		Observer:    opts.observer,
+		Name:         "harness",
+		Version:      "v0.0.0",
+		Instructions: opts.instructions,
+		Permissions:  []string{permissionRead},
+		Authorizer:   authorizer,
+		Audit:        audit,
+		Now:          func() time.Time { return testEpoch },
+		CatalogTTL:   opts.catalogTTL,
+		Observer:     opts.observer,
 	})
 	if err != nil {
 		t.Fatalf("NewRegistry() error = %v", err)
