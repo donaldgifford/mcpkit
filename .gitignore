@@ -50,9 +50,6 @@ dist/
 # committed tree.
 site/
 
-# Helm chart packages (output of `helm package`)
-*.tgz
-
 # donald-loop runtime state
 .claude/donald-loop.local.md
 
