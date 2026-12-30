@@ -3,7 +3,6 @@ package mcpkit
 import (
 	"errors"
 	"fmt"
-	"maps"
 	"net/http"
 	"slices"
 	"strings"
@@ -54,7 +53,7 @@ type Endpoints struct {
 	// resource URL, for every method.
 	MCP http.Handler
 	// Metadata are the public discovery handlers, keyed by URL path. Mount
-	// each without authentication.
+	// each without authentication. They answer only for the allowed hosts.
 	Metadata map[string]http.Handler
 }
 
@@ -108,7 +107,15 @@ func NewHTTP(r *Registry, cfg *HTTPConfig) (*Endpoints, error) {
 	guarded = checkOrigin(slices.Clone(cfg.AllowedOrigins), guarded)
 	guarded = checkHost(hosts, guarded)
 
-	return &Endpoints{MCP: guarded, Metadata: maps.Clone(cfg.Protector.Metadata())}, nil
+	// Metadata is public, but it still describes one resource. The host
+	// check stops it from being served under another resource's name when
+	// several share a listener.
+	metadata := make(map[string]http.Handler)
+	for path, handler := range cfg.Protector.Metadata() {
+		metadata[path] = checkHost(hosts, handler)
+	}
+
+	return &Endpoints{MCP: guarded, Metadata: metadata}, nil
 }
 
 func normalizeHosts(hosts []string) ([]string, error) {

@@ -1,6 +1,7 @@
 package mcptest
 
 import (
+	"context"
 	"crypto/ecdsa"
 	"crypto/elliptic"
 	"crypto/rand"
@@ -74,22 +75,37 @@ type TokenSpec struct {
 func NewIssuer(tb testing.TB, network *Network, issuerURL string, clock *Clock) *Issuer {
 	tb.Helper()
 
+	issuer, err := StartIssuer(tb.Context(), network, issuerURL, clock)
+	if err != nil {
+		tb.Fatalf("StartIssuer(%q) error = %v", issuerURL, err)
+	}
+
+	return issuer
+}
+
+// StartIssuer is [NewIssuer] for code that is not a test. The issuer stops
+// when the network is closed.
+func StartIssuer(ctx context.Context, network *Network, issuerURL string, clock *Clock) (*Issuer, error) {
 	parsed, err := url.Parse(issuerURL)
 	if err != nil || parsed.Scheme != "https" || parsed.Host == "" {
-		tb.Fatalf("NewIssuer(%q): want an absolute https URL", issuerURL)
+		return nil, fmt.Errorf("mcptest: issuer URL %q must be an absolute https URL", issuerURL)
 	}
 
 	issuer := &Issuer{url: issuerURL, clock: clock}
-	issuer.Rotate(tb)
+	if err := issuer.RotateKey(); err != nil {
+		return nil, err
+	}
 
 	path := strings.TrimSuffix(parsed.Path, "/")
 	mux := http.NewServeMux()
 	// RFC 8414 inserts the well-known segment before the issuer path.
 	mux.HandleFunc("GET /.well-known/oauth-authorization-server"+path, issuer.serveMetadata)
 	mux.HandleFunc("GET "+path+"/jwks", issuer.serveJWKS)
-	network.Serve(tb, parsed.Host, mux)
+	if err := network.Start(ctx, mux, parsed.Host); err != nil {
+		return nil, err
+	}
 
-	return issuer
+	return issuer, nil
 }
 
 // URL returns the issuer identifier, the value of the "iss" claim.
@@ -110,9 +126,16 @@ func (i *Issuer) FailJWKS(fail bool) { i.failJWKS.Store(fail) }
 func (i *Issuer) Rotate(tb testing.TB) {
 	tb.Helper()
 
+	if err := i.RotateKey(); err != nil {
+		tb.Fatalf("RotateKey() error = %v", err)
+	}
+}
+
+// RotateKey is [Issuer.Rotate] for code that is not a test.
+func (i *Issuer) RotateKey() error {
 	key, err := ecdsa.GenerateKey(elliptic.P256(), rand.Reader)
 	if err != nil {
-		tb.Fatalf("generate signing key: %v", err)
+		return fmt.Errorf("generate signing key: %w", err)
 	}
 
 	i.mu.Lock()
@@ -120,6 +143,8 @@ func (i *Issuer) Rotate(tb testing.TB) {
 
 	i.serial++
 	i.keys = append(i.keys, signingKey{id: fmt.Sprintf("key-%d", i.serial), key: key})
+
+	return nil
 }
 
 // RetireOldKeys stops publishing every key except the current one.
@@ -135,7 +160,12 @@ func (i *Issuer) RetireOldKeys() {
 func (i *Issuer) AccessToken(tb testing.TB, spec *TokenSpec) string {
 	tb.Helper()
 
-	return i.mint(tb, spec, AccessTokenType)
+	token, err := i.SignAccessToken(spec)
+	if err != nil {
+		tb.Fatalf("SignAccessToken() error = %v", err)
+	}
+
+	return token
 }
 
 // IDToken mints an OpenID Connect ID token for the same subject and
@@ -143,12 +173,25 @@ func (i *Issuer) AccessToken(tb testing.TB, spec *TokenSpec) string {
 func (i *Issuer) IDToken(tb testing.TB, spec *TokenSpec) string {
 	tb.Helper()
 
-	return i.mint(tb, spec, "JWT")
+	token, err := i.SignIDToken(spec)
+	if err != nil {
+		tb.Fatalf("SignIDToken() error = %v", err)
+	}
+
+	return token
 }
 
-func (i *Issuer) mint(tb testing.TB, spec *TokenSpec, typ string) string {
-	tb.Helper()
+// SignAccessToken is [Issuer.AccessToken] for code that is not a test.
+func (i *Issuer) SignAccessToken(spec *TokenSpec) (string, error) {
+	return i.mint(spec, AccessTokenType)
+}
 
+// SignIDToken is [Issuer.IDToken] for code that is not a test.
+func (i *Issuer) SignIDToken(spec *TokenSpec) (string, error) {
+	return i.mint(spec, "JWT")
+}
+
+func (i *Issuer) mint(spec *TokenSpec, typ string) (string, error) {
 	i.mu.RLock()
 	current := i.keys[len(i.keys)-1]
 	i.mu.RUnlock()
@@ -162,7 +205,7 @@ func (i *Issuer) mint(tb testing.TB, spec *TokenSpec, typ string) string {
 		(&jose.SignerOptions{}).WithType(jose.ContentType(typ)).WithHeader("kid", keyID),
 	)
 	if err != nil {
-		tb.Fatalf("create signer: %v", err)
+		return "", fmt.Errorf("create signer: %w", err)
 	}
 
 	now := i.clock.Now()
@@ -201,10 +244,10 @@ func (i *Issuer) mint(tb testing.TB, spec *TokenSpec, typ string) string {
 
 	token, err := jwt.Signed(signer).Claims(claims).Serialize()
 	if err != nil {
-		tb.Fatalf("sign token: %v", err)
+		return "", fmt.Errorf("sign token: %w", err)
 	}
 
-	return token
+	return token, nil
 }
 
 func (i *Issuer) serveMetadata(w http.ResponseWriter, _ *http.Request) {

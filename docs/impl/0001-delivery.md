@@ -117,7 +117,7 @@ Read [runtime](../design/0001-runtime.md), [OAuth](../design/0002-oauth-oidc.md)
 #### Tasks
 
 - [x] Implement minimal identity, registry, HTTP construction, metadata, bearer verification, read-only policy and audit hooks.
-- [ ] Mount two test resources under distinct canonical URLs. Share one disposable issuer and configure separate permissions. Include a handwritten scoped tool and one resource read.
+- [x] Mount two test resources under distinct canonical URLs. Share one disposable issuer and configure separate permissions. Include a handwritten scoped tool and one resource read.
 - [ ] Exercise discovery, audience rejection, ID token rejection, missing scope, hidden objects, cancellation and redaction. Add an executable example with synthetic data.
 
 <!--docz:tasks:end-->

@@ -4,6 +4,7 @@ import (
 	"bytes"
 	"io"
 	"net/http"
+	"net/http/httptest"
 	"strings"
 	"sync/atomic"
 	"testing"
@@ -193,7 +194,26 @@ func TestMetadataHandlersComeFromTheProtector(t *testing.T) {
 	if err != nil {
 		t.Fatalf("NewHTTP() error = %v", err)
 	}
-	if _, ok := endpoints.Metadata["/.well-known/oauth-protected-resource/mcp"]; !ok || len(endpoints.Metadata) != 1 {
-		t.Errorf("Metadata paths = %v, want only the protector's path", endpoints.Metadata)
+	const path = "/.well-known/oauth-protected-resource/mcp"
+	handler, ok := endpoints.Metadata[path]
+	if !ok || len(endpoints.Metadata) != 1 {
+		t.Fatalf("Metadata paths = %v, want only the protector's path", endpoints.Metadata)
+	}
+
+	// The stand-in protector answers 404, so 404 means the handler ran.
+	tests := []struct {
+		host string
+		want int
+	}{
+		{host: "docs.example.test", want: http.StatusNotFound},
+		{host: "guardian.example.test", want: http.StatusMisdirectedRequest},
+	}
+	for _, tt := range tests {
+		req := httptest.NewRequestWithContext(t.Context(), http.MethodGet, "https://"+tt.host+path, http.NoBody)
+		rec := httptest.NewRecorder()
+		handler.ServeHTTP(rec, req)
+		if rec.Code != tt.want {
+			t.Errorf("GET metadata with Host %s status = %d, want %d", tt.host, rec.Code, tt.want)
+		}
 	}
 }
