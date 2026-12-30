@@ -46,6 +46,19 @@ func (a *auditLog) all() []mcpkit.AuditEvent {
 	return append([]mcpkit.AuditEvent(nil), a.events...)
 }
 
+// by returns the events recorded for one subject, in order.
+func (a *auditLog) by(subject string) []mcpkit.AuditEvent {
+	var out []mcpkit.AuditEvent
+	events := a.all()
+	for i := range events {
+		if events[i].Actor.Subject == subject {
+			out = append(out, events[i])
+		}
+	}
+
+	return out
+}
+
 // fixture is both resources on one listener, with one disposable issuer.
 type fixture struct {
 	issuer   *mcptest.Issuer
