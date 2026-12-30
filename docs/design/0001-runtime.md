@@ -23,6 +23,7 @@ created: 2026-12-30
   - [Failure contract](#failure-contract)
 - [API / Interface Changes](#api--interface-changes)
   - [Proposed Go API](#proposed-go-api)
+  - [As built in Phase 1](#as-built-in-phase-1)
 - [Data Model](#data-model)
 - [Testing Strategy](#testing-strategy)
 - [Migration / Rollout Plan](#migration--rollout-plan)
@@ -116,7 +117,7 @@ Handle scope failures at the HTTP authorization boundary as described in [DESIGN
 
 ### Proposed Go API
 
-This is a design sketch. Compile the first example against the selected SDK before freezing the public types.
+This matches what `examples/readers` compiles against after IMPL-0001 Phase 1. It stays provisional until a second consumer uses it.
 
 ```go
 type Tool struct {
@@ -124,13 +125,30 @@ type Tool struct {
     Effect Effect
 }
 
-type Handler[I, O any] func(context.Context, I) (O, error)
+type ToolHandler[I, O any] func(context.Context, I) (O, error)
 
-func AddTool[I, O any](r *Registry, t Tool, fn Handler[I, O]) error
-func NewHTTP(r *Registry, cfg HTTPConfig) (*Endpoints, error)
+func NewRegistry(opts *RegistryOptions) (*Registry, error)
+func AddTool[I, O any](r *Registry, t *Tool, fn ToolHandler[I, O]) error
+func (r *Registry) AddResourceTemplate(t *ResourceTemplate, fn ResourceHandler) error
+func NewHTTP(r *Registry, cfg *HTTPConfig) (*Endpoints, error)
 ```
 
+
 Use a free function for generic registration. Keep SDK types at the adapter boundary. Endpoints provides the protected MCP handler and public metadata handlers separately. Mount them on the host mux. A constructor must reject missing verification, ambiguous audiences, duplicate names, unknown permissions, nil handlers and unsupported effects. The zero value of Effect is invalid. Freeze before serving and reject late registration. No write effect is enabled in the first release.
+
+### As built in Phase 1
+
+The first implementation differs from the failure contract in three places. Each is the SDK's behavior at the pinned version, recorded in [INV-0001](../investigation/0001-phase-0-baseline-toolchain-sdk-and-reference-revisions.md), and each still makes zero backend calls.
+
+- Malformed arguments for a known tool come back as a tool error result, not a protocol error. An unknown tool is a protocol error. Policy runs before the SDK validates arguments, so a caller with no grant sees a denial and learns nothing about the input schema.
+- A resource read has no tool-error channel. A denied, hidden, missing or failed read all return the SDK's resource-not-found error. Only the audit event tells them apart.
+- Only protocol revision 2026-07-28 is served. A request that names no revision is refused with 400.
+
+`HTTPConfig.AllowedHosts` is required. The host check covers the MCP endpoint and the metadata handlers, so two resources can share a listener. A request with an `Origin` header is refused unless the origin is listed.
+
+The verified principal can be bound to a request only by code inside this module. A host supplies an `identity.Authorizer` and reads the principal with `identity.FromContext`.
+
+Budgets, the 429 row, response size limits and telemetry are not built yet. They are Phase 2 work.
 
 <!--docz:api-changes:end-->
 

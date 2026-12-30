@@ -12,8 +12,9 @@ is not a deployed service: there is no container image and no Helm chart.
 - The CLI (`cmd/mcpkit`) generates typed tool bindings from an OpenAPI contract.
 - It builds on the official `github.com/modelcontextprotocol/go-sdk`.
 
-The project is at the proposal stage. Start with
-[MCPKIT-HANDOFF.md](MCPKIT-HANDOFF.md), then
+IMPL-0001 Phase 1 is built: the runtime and resource protection serve read-only
+tools and resources, and `examples/readers` exercises them. Later phases are
+still proposals. Start with [MCPKIT-HANDOFF.md](MCPKIT-HANDOFF.md), then
 [RFC-0001](docs/rfc/0001-mcpkit.md),
 [ADR-0001](docs/adr/0001-repository-and-sdk.md) and
 [IMPL-0001](docs/impl/0001-delivery.md). IMPL-0001 is the ordered checklist and
@@ -33,8 +34,10 @@ telemetry/        # optional observers
 mcptest/          # test clients and fixtures
 cmd/mcpkit/       # CLI main package: keep thin
 internal/gen/     # HCL, operation selection, emission
+internal/authctx/ # the one place a verified principal is bound to a context
 internal/sdkbaseline/  # SDK-only tests: rerun after an SDK upgrade
 examples/         # small compilable consumers of the public API
+examples/readers/ # two resources, one issuer: the access-matrix test lives here
 docs/             # docz documents: rfc, adr, design, impl, investigation
 ```
 
@@ -44,13 +47,19 @@ Dependency rules (ADR-0001):
   `go list -deps`.
 - The root package has no CLI, HCL, storage or vendor IdP imports.
 - No global registration on import.
+- Only a verifier in this module, today `oauth/resource`, binds a principal with
+  `internal/authctx`. Do not export a way to bind one.
 - `examples/` uses public APIs only.
 - Keep application types out of shared packages.
 
 ## Workflows
 
-- `just check` runs vet, lint, test (with `-race`) and `git diff --check`. It is
-  the pre-commit gate.
+- `just check` runs vet, lint, the dependency rules, test (with `-race`) and
+  `git diff --check`. It is the pre-commit gate.
+- `just deps-check` runs `scripts/deps-check.sh`, which enforces the dependency
+  rules above. Add a new runtime package to its list.
+- `go run ./examples/readers/cmd/readers` prints the example's transcript. A
+  test compares it with `examples/readers/testdata/transcript.txt`.
 - `just build` compiles every package and builds `build/bin/mcpkit`.
 - `just docs-validate` runs `docz validate`.
 - `just lint-md`, `just lint-yaml` and `just lint-actions` cover the non-Go

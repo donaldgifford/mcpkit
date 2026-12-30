@@ -4,8 +4,21 @@ An embeddable [Model Context Protocol](https://modelcontextprotocol.io) runtime
 for Go services, with reusable OAuth resource protection and a CLI that
 generates typed tool bindings from an OpenAPI contract.
 
-> **Status:** proposal. The design documents below are drafts and no runtime
-> code exists yet.
+> **Status:** early. The runtime and OAuth resource protection exist for
+> read-only tools and resources, and are exercised by an example with synthetic
+> data. The API is provisional, the generator is not built yet, and nothing has
+> been verified against a real identity provider.
+
+## Try it
+
+```bash
+go run ./examples/readers/cmd/readers
+```
+
+This starts two MCP resources and a disposable issuer in one process, makes the
+calls a client would make, and prints which were served and which were refused.
+[`examples/readers`](examples/readers) is the code behind it and the place to
+see the API in use.
 
 ## What it will provide
 

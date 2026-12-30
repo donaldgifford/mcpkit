@@ -5,16 +5,23 @@ based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) and
 this project adheres to [Semantic Versioning](https://semver.org/).
 ## [unreleased]
 
+### Features
+
+- Add identity, resource protection, registry and HTTP endpoints
+- *(examples)* Mount two reader resources behind one issuer
+
 ### Documentation
 
 - Import the MCPKit proposal as docz documents
 - *(impl)* Record the Phase 0 baseline in INV-0001
 - *(impl)* Record Docz reference behavior in INV-0002
 - Note the SDK baseline package after Phase 0
+- Describe the runtime as built after Phase 1
 
 ### Testing
 
 - *(sdkbaseline)* Add an SDK-only stateless server and client
+- *(examples)* Add the access matrix and a runnable example
 
 ### Miscellaneous Tasks
 
