@@ -131,6 +131,11 @@ docs-validate:
 diff-check:
     @git diff --check
 
+# Check the package dependency rules from ADR-0001
+[group('lint')]
+deps-check:
+    @./scripts/deps-check.sh
+
 # Format code with gofmt + goimports
 [group('lint')]
 fmt:
@@ -166,12 +171,12 @@ release-local:
 
 # ─── Composite gates ────────────────────────────────────────────────
 
-# Pre-commit gate: vet + lint + test + whitespace check
+# Pre-commit gate: vet + lint + dependency rules + test + whitespace check
 [group('gate')]
-check: vet lint test diff-check
+check: vet lint deps-check test diff-check
     @echo "✓ Pre-commit checks passed"
 
-# Full CI gate: vet + lint + test + build + license-check + docs
+# Full CI gate: vet + lint + dependency rules + test + build + license-check + docs
 [group('gate')]
-ci: vet lint test build license-check docs-validate
+ci: vet lint deps-check test build license-check docs-validate
     @echo "✓ CI pipeline complete"

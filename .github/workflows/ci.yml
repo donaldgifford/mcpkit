@@ -135,6 +135,11 @@ jobs:
       - name: Verify the module builds
         run: go build ./...
 
+      # ADR-0001: the root package stays free of OAuth, JOSE, HCL and CLI
+      # dependencies, and no runtime package imports the generator.
+      - name: Check the package dependency rules
+        run: ./scripts/deps-check.sh
+
   docs:
     name: Validate docs
     runs-on: ubuntu-latest
