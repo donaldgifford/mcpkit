@@ -5,7 +5,8 @@
 #   - The root package has no OAuth, JOSE, HCL, CLI or telemetry vendor
 #     dependency, so a host that only mounts the runtime does not link them.
 #   - Only the telemetry packages depend on a telemetry vendor.
-#   - No runtime package depends on the CLI or the generator.
+#   - No runtime package depends on the CLI, the generator or the HCL
+#     parser the generator reads binding files with.
 
 set -euo pipefail
 
@@ -43,7 +44,7 @@ report "only the telemetry packages may depend on:" "$(
 
 runtime_deps="$(go list -deps "${RUNTIME_PACKAGES[@]}")"
 report "runtime packages must not depend on:" "$(
-  grep -E "^${MODULE}/(cmd|internal/gen)(/|$)" <<<"${runtime_deps}" || true
+  grep -E "hashicorp/hcl|^${MODULE}/(cmd|internal/gen)(/|$)" <<<"${runtime_deps}" || true
 )"
 
 if [[ "${status}" -eq 0 ]]; then

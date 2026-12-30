@@ -140,6 +140,11 @@ jobs:
       - name: Check the package dependency rules
         run: ./scripts/deps-check.sh
 
+      # The generated bindings in examples/ must be what the generator
+      # writes for their contracts today.
+      - name: Check the generated bindings
+        run: go run ./cmd/mcpkit check examples/guardian/mcpkit.hcl
+
   docs:
     name: Validate docs
     runs-on: ubuntu-latest

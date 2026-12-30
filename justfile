@@ -39,6 +39,11 @@ build-cli:
         -o {{ bin_dir }}/{{ project_name }} ./cmd/{{ project_name }}
     @echo "✓ CLI built"
 
+# Regenerate the examples' bindings from their contracts
+[group('build')]
+generate:
+    @go run ./cmd/{{ project_name }} generate examples/guardian/mcpkit.hcl
+
 # Remove build artifacts and the Go build cache
 [group('build')]
 clean:
@@ -136,6 +141,11 @@ diff-check:
 deps-check:
     @./scripts/deps-check.sh
 
+# Check that the examples' generated bindings match their contracts
+[group('lint')]
+generate-check:
+    @go run ./cmd/{{ project_name }} check examples/guardian/mcpkit.hcl
+
 # Run the live Keycloak trial against a disposable local container (needs docker)
 [group('test')]
 keycloak-trial:
@@ -176,12 +186,12 @@ release-local:
 
 # ─── Composite gates ────────────────────────────────────────────────
 
-# Pre-commit gate: vet + lint + dependency rules + test + whitespace check
+# Pre-commit gate: vet + lint + dependency rules + generated bindings + test + whitespace check
 [group('gate')]
-check: vet lint deps-check test diff-check
+check: vet lint deps-check generate-check test diff-check
     @echo "✓ Pre-commit checks passed"
 
-# Full CI gate: vet + lint + dependency rules + test + build + license-check + docs
+# Full CI gate: vet + lint + dependency rules + generated bindings + test + build + license-check + docs
 [group('gate')]
-ci: vet lint deps-check test build license-check docs-validate
+ci: vet lint deps-check generate-check test build license-check docs-validate
     @echo "✓ CI pipeline complete"

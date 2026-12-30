@@ -188,7 +188,7 @@ Read [generator](../design/0004-generator.md).
 <!--docz:tasks:start-->
 #### Tasks
 
-- [ ] Implement validate, generate and check. Start with getSummary, then listRepositoryControls.
+- [x] Implement validate, generate and check. Start with getSummary, then listRepositoryControls. **Verified locally** on a copy of the Repo Guardian contract (`examples/guardian/api`, source commit recorded beside it): all three commands run, the generated package compiles and its generated contract test passes. The contract goes past the design's first subset in both operations, so nullable values, a choice between objects and untyped values each got an explicit Go form; every other choice between schemas is rejected with its location.
 - [ ] Add golden files, negative cases and a compiled consuming fixture. Use a scoped service fake with a call counter and distinct results.
 - [ ] Validate a second generation produces no diff and a newly added REST endpoint stays hidden.
 

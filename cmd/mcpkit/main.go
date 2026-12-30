@@ -1,13 +1,12 @@
-// Package main is the entry point for the mcpkit CLI, which validates
-// binding inputs and generates typed MCP tool registrations.
+// Package main is the mcpkit command, which checks a binding file and
+// generates typed MCP tool bindings from the OpenAPI contract it names.
+// The work is in internal/gen; this package only reads the command line
+// and prints the result.
 package main
 
-import (
-	"fmt"
-	"log/slog"
-	"os"
-)
+import "os"
 
+// Set by the release build.
 var (
 	version = "dev"
 	commit  = "none"
@@ -15,14 +14,5 @@ var (
 )
 
 func main() {
-	slog.SetDefault(slog.New(slog.NewTextHandler(os.Stdout, nil)))
-	if err := run(); err != nil {
-		slog.Error("fatal", "err", err)
-		os.Exit(1)
-	}
-}
-
-func run() error {
-	fmt.Printf("mcpkit %s (%s, %s)\n", version, commit, date)
-	return nil
+	os.Exit(run(os.Args[1:], os.Stdout, os.Stderr))
 }
