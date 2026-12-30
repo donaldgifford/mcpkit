@@ -17,6 +17,13 @@
 // [WithBearer] gives a caller's token to an HTTP client without giving it
 // its own connections, so a test can alternate callers on one connection.
 //
+// A [WorkloadCA] is the authority of a SPIFFE trust domain. It issues
+// X.509-SVIDs that [Network.ClientWithCertificate] presents, so a test
+// can call as one workload or another. Every server on the network asks
+// for a client certificate and verifies none: that is left to the code
+// under test. [Network.Passthrough] puts a TCP forwarder in front of a
+// server, as a load balancer that does not terminate TLS would be.
+//
 // Every key is generated per test and never leaves the process. Nothing here
 // is suitable for production use.
 package mcptest

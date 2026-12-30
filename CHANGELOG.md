@@ -14,6 +14,8 @@ this project adheres to [Semantic Versioning](https://semver.org/).
 - *(oauth)* Add a Keycloak token profile and a live trial
 - *(gen)* Add mcpkit validate, generate and check
 - *(examples)* Add Lore catalogs for a person's and a service agent
+- *(workload)* Verify the TLS peer's X.509-SVID as workload evidence
+- *(examples)* Bind a Lore agent's grant to one workload
 
 ### Documentation
 
@@ -28,6 +30,8 @@ this project adheres to [Semantic Versioning](https://semver.org/).
 - Record the generator as built and close Phase 4
 - *(inv)* Report consumer compatibility and SPT's readiness
 - Close Phase 5 and keep consumers out of the runtime's imports
+- *(inv)* Evaluate broker and authzd integration from the runtime's side
+- Record workload evidence as built and close Phase 6
 
 ### Testing
 

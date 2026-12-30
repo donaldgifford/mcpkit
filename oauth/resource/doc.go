@@ -30,6 +30,27 @@
 // of the principal stay here. Every check on the token itself is then the
 // host's, including telling an access token from an ID token.
 //
+// # Workload evidence
+//
+// [Config.Workload] is an optional [WorkloadVerifier]. After the token
+// verifies, it is shown the certificate the caller presented on its TLS
+// connection, and the workload it returns goes on the principal. It is
+// asked on every request, at the protection's clock, and is given the
+// connection state only: no header can be evidence. Package
+// workload/spiffe is the implementation for X.509-SVIDs.
+//
+//   - A caller that presents no certificate has no workload, and the
+//     verifier is not asked. Whether that caller is served is the host's
+//     policy to decide.
+//   - A certificate that does not verify is answered 403 with no
+//     challenge and [OutcomeWorkloadRefused]. The caller is not served as
+//     one without a workload.
+//   - A workload never comes from a token. What a host's own
+//     [Config.Verifier] puts on a principal's Workload is dropped.
+//
+// The workload is whoever completed TLS with this process. Behind a proxy
+// that terminates TLS that is the proxy, not the client.
+//
 // # Observing
 //
 // [Config.Observer] is told the outcome of every credential check, with

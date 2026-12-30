@@ -9,9 +9,11 @@ generates typed tool bindings from an OpenAPI contract.
 > observers. They are exercised by examples with synthetic data and by a trial
 > against a disposable local Keycloak. The generator writes bindings for
 > selected read-only GET operations and is exercised on a copy of one real
-> contract. The API is provisional, the optional issuer integration is not
-> built, and nothing has been verified against a production identity provider or
-> a real MCP client.
+> contract. An optional verifier puts the workload behind a request on the
+> caller, from its X.509-SVID, and is exercised with a disposable local SPIRE.
+> The API is provisional, the optional issuer integration is not built, tools
+> cannot write, and nothing has been verified against a production identity
+> provider, a real MCP client or a cluster.
 
 ## Try it
 
@@ -44,6 +46,22 @@ built on generated bindings, [`examples/boop`](examples/boop) is one that keeps
 the models it already generates from the same contract, and `internal/gen`'s
 package documentation lists the contract shapes format 1 accepts.
 
+## Workload evidence
+
+```bash
+just spire-trial   # needs Docker
+```
+
+A host that gives [`workload/spiffe`](workload/spiffe) the trust bundles it
+accepts gets the caller's verified SPIFFE ID on the principal and in the audit,
+taken from the certificate on the TLS connection and from nothing else. Its own
+policy can then bind a grant to one workload, as
+[`examples/lore`](examples/lore) does: the same token from any other workload is
+denied. The workload is whoever completed TLS with the host, so behind a proxy
+that terminates TLS it is the proxy.
+[INV-0007](docs/investigation/0007-spiffe-workload-evidence-and-where-tls-terminates.md)
+has the results and what is not verified.
+
 ## What it will provide
 
 - **Runtime** (`github.com/donaldgifford/mcpkit`) — a typed tool and resource
@@ -52,6 +70,8 @@ package documentation lists the contract shapes format 1 accepts.
 - **OAuth resource protection** — protected resource metadata, Bearer challenges
   and access-token verification, with an optional issuer integration for hosts
   that need browser login and consent.
+- **Workload evidence** (`workload/spiffe`) — optional verification of the
+  caller's X.509-SVID, for hosts whose policy binds a grant to a workload.
 - **Generator** (`cmd/mcpkit`) — `validate`, `generate` and `check` for
   explicit, typed Go registrations selected from an OpenAPI document.
 

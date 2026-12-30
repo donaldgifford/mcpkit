@@ -64,6 +64,8 @@ type Principal struct {
 	// Scopes are the OAuth scopes the token carries.
 	Scopes []string
 	// Workload is attested workload evidence, or nil when there is none.
+	// It is set only from the caller's TLS connection, by the workload
+	// verifier a host configures, and never from a token.
 	Workload *VerifiedWorkload
 	// GrantID identifies the grant the token was issued under, when the
 	// issuer supplies one.

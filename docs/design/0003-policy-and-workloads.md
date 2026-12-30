@@ -22,6 +22,7 @@ created: 2026-12-30
   - [Lore example](#lore-example)
   - [Proxy termination](#proxy-termination)
   - [As built in Phase 5](#as-built-in-phase-5)
+  - [As built in Phase 6](#as-built-in-phase-6)
 - [API / Interface Changes](#api--interface-changes)
   - [Contracts](#contracts)
 - [Data Model](#data-model)
@@ -101,6 +102,20 @@ For proxy termination, accept identity evidence only through an authenticated, e
 - The verifier does not set a grant on the principal, and the audit event has no field for one.
 - A catalog is per kind of caller, not per agent.
 
+### As built in Phase 6
+
+Step 2 of the workload roadmap and the binding of step 3 are built and proven locally. [INV-0007](../investigation/0007-spiffe-workload-evidence-and-where-tls-terminates.md) has the results.
+
+- `workload/spiffe` verifies the X.509-SVID a peer presented, with go-spiffe, against the bundles the host accepts. `oauth/resource` asks it on every request, after the token verifies, and puts the result on the principal. It is given the TLS connection state and nothing else.
+- A certificate that does not verify is refused with 403. A caller with none has no workload, and requiring one is the host's policy.
+- The proxy rule above is implemented as its strict half. The host sees whoever terminated TLS with it. Evidence through a trusted hop is not implemented, so behind a terminating proxy a host leaves the verifier unset and denies what needs a workload.
+- `examples/lore` binds a service agent's grant to one SPIFFE ID, matched exactly. The same token from another workload fails. Expiry, revocation, rotation and rebinding are tested.
+- A replaced SVID stays good until it expires. Rotation is not revocation.
+- The pilot was a disposable SPIRE in local Docker with workloads told apart by user ID. The isolated Talos workload, the Kubernetes attestor and a real mesh or ingress hop are not verified.
+- A grant service is not built. The grant in `examples/lore` is a fixture in memory. It binds client, workload, a ceiling of tools and an expiry, and not a resource or a delegating person.
+
+Step 4 was evaluated and not built. [INV-0008](../investigation/0008-broker-and-authzd-integration-after-the-workload-proof.md) has the reasons.
+
 <!--docz:detailed-design:end-->
 
 <!--docz:api-changes:start-->
@@ -172,8 +187,8 @@ flowchart TD
 <!--docz:open-questions:start-->
 ## Open Questions
 
-- Which identity survives a mesh or ingress hop in the pilot environment, and where does TLS terminate?
-- Are the broker and authzd integrations worth adding once the workload proof exists?
+- Which identity survives a mesh or ingress hop in the pilot environment, and where does TLS terminate? Answered for the general case in [INV-0007](../investigation/0007-spiffe-workload-evidence-and-where-tls-terminates.md): the identity of whoever terminates TLS with the host, so the client's survives TCP passthrough and nothing else. Still open for the pilot environment itself, which was not used.
+- Are the broker and authzd integrations worth adding once the workload proof exists? Not yet, by [INV-0008](../investigation/0008-broker-and-authzd-integration-after-the-workload-proof.md). The owner decides.
 
 <!--docz:open-questions:end-->
 

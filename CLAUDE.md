@@ -12,7 +12,7 @@ is not a deployed service: there is no container image and no Helm chart.
 - The CLI (`cmd/mcpkit`) generates typed tool bindings from an OpenAPI contract.
 - It builds on the official `github.com/modelcontextprotocol/go-sdk`.
 
-IMPL-0001 Phases 1, 2, 4 and 5 are built. The runtime and resource protection
+IMPL-0001 Phases 1, 2, 4, 5 and 6 are built. The runtime and resource protection
 serve read-only tools and resources with limiters, typed errors and optional
 telemetry; `examples/readers` and `examples/doczshape` exercise them. The
 generator reads format 1 binding files and writes typed bindings for selected
@@ -22,8 +22,14 @@ exercise it. `examples/lore` is handwritten tools under a host policy, and
 reports what each consumer still needs. In Phase 3 the issuer adapter is
 deferred until the owner chooses an engine
 ([ADR-0002](docs/adr/0002-oauth-engine-for-the-optional-issuer.md)), so
-`oauth/issuer` does not exist. Later phases are still proposals. Start with
-[MCPKIT-HANDOFF.md](MCPKIT-HANDOFF.md), then
+`oauth/issuer` does not exist. In Phase 6 `workload/spiffe` verifies the
+X.509-SVID on a caller's TLS connection and `examples/lore` binds a grant to one
+workload, proven with a synthetic authority and a disposable local SPIRE and not
+on a cluster
+([INV-0007](docs/investigation/0007-spiffe-workload-evidence-and-where-tls-terminates.md)).
+Writes are still off
+([INV-0008](docs/investigation/0008-broker-and-authzd-integration-after-the-workload-proof.md)).
+Start with [MCPKIT-HANDOFF.md](MCPKIT-HANDOFF.md), then
 [RFC-0001](docs/rfc/0001-mcpkit.md),
 [ADR-0001](docs/adr/0001-repository-and-sdk.md) and
 [IMPL-0001](docs/impl/0001-delivery.md). IMPL-0001 is the ordered checklist and
@@ -57,7 +63,7 @@ examples/readers/ # two resources, one issuer: the access-matrix test lives here
 examples/doczshape/  # one host mounted with the SDK and with mcpkit, compared
 examples/guardian/   # generated bindings for a copy of the Repo Guardian contract, behind a fake
 examples/boop/       # the same for Boop, keeping an excerpt of its own oapi-codegen models
-examples/lore/       # handwritten tools in a person's and a service agent's catalog, under a host policy
+examples/lore/       # handwritten tools in a person's and a service agent's catalog, under a host policy that can bind a grant to a workload
 docs/             # docz documents: rfc, adr, design, impl, investigation
 ```
 

@@ -242,7 +242,7 @@ Read [generator](../design/0004-generator.md).
 <!--docz:criteria:start-->
 #### Success Criteria
 
-- Evidence identifies the actual requesting workload and loss of that evidence fails closed.
+- Evidence identifies the actual requesting workload and loss of that evidence fails closed. **Met locally: synthetic, and live against a disposable SPIRE. Not on a cluster.** The handler and the audit name the workload whose key completed TLS with the host, for two workloads with one token. Loss fails closed three ways: a certificate that does not verify or has expired is answered 403; a caller with no certificate, or behind a proxy that terminates TLS, has no workload or the proxy's, and a grant bound to a workload denies it; and an error from the host's policy denies. A host that binds no grant to a workload serves callers without one, which is the host's choice. [INV-0007](../investigation/0007-spiffe-workload-evidence-and-where-tls-terminates.md) lists what is not verified, first of all the isolated Talos workload the design plans.
 
 <!--docz:criteria:end-->
 <!--docz:phase:end-->
@@ -265,6 +265,7 @@ Paths follow the dependency table in [ADR-0001](../adr/0001-repository-and-sdk.m
 | telemetry/ | Create | 2 | Optional observers |
 | oauth/issuer/ | Create | 3 | Optional authorization server integration |
 | cmd/mcpkit/, internal/gen/ | Create | 4 | CLI, HCL, operation selection, emission |
+| workload/spiffe/ | Create | 6 | Optional verification of a TLS peer's X.509-SVID |
 
 <!--docz:file-changes:end-->
 
