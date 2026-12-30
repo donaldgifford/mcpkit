@@ -24,6 +24,10 @@ const (
 	// OutcomeKeysUnavailable means the issuer's signing keys could not be
 	// fetched, so the token could not be checked.
 	OutcomeKeysUnavailable Outcome = "keys_unavailable"
+	// OutcomeWorkloadRefused means the token was accepted and the
+	// certificate the caller presented on its connection was not: see
+	// [WorkloadVerifier].
+	OutcomeWorkloadRefused Outcome = "workload_refused"
 	// OutcomeInsufficientScope means the token was accepted but lacked a
 	// required scope.
 	OutcomeInsufficientScope Outcome = "insufficient_scope"

@@ -10,6 +10,7 @@ import (
 	"crypto/x509/pkix"
 	"errors"
 	"fmt"
+	"io"
 	"math/big"
 	"net"
 	"net/http"
@@ -27,10 +28,13 @@ type Network struct {
 	caKey  *ecdsa.PrivateKey
 	pool   *x509.CertPool
 
-	mu      sync.RWMutex
-	hosts   map[string]string
-	servers []*http.Server
-	stopped []<-chan struct{}
+	mu        sync.RWMutex
+	hosts     map[string]string
+	servers   []*http.Server
+	stopped   []<-chan struct{}
+	listeners []net.Listener
+	// forwards counts the goroutines of every passthrough.
+	forwards sync.WaitGroup
 }
 
 // NewNetwork creates a network with a fresh certificate authority. Its
@@ -97,6 +101,11 @@ func (n *Network) Serve(tb testing.TB, host string, handler http.Handler) string
 // several services behind one listener would. Each host is then reachable
 // at "https://<host>" through [Network.Client]. The server stops when the
 // network is closed.
+//
+// The server asks for a client certificate and does not require or verify
+// one, so a handler sees whatever a client from
+// [Network.ClientWithCertificate] presented, in the request's TLS state.
+// Verifying it is the handler's business.
 func (n *Network) Start(ctx context.Context, handler http.Handler, hosts ...string) error {
 	if len(hosts) == 0 {
 		return errors.New("mcptest: at least one host is required")
@@ -114,7 +123,11 @@ func (n *Network) Start(ctx context.Context, handler http.Handler, hosts ...stri
 	server := &http.Server{
 		Handler:           handler,
 		ReadHeaderTimeout: 10 * time.Second,
-		TLSConfig:         &tls.Config{Certificates: []tls.Certificate{leaf}, MinVersion: tls.VersionTLS13},
+		TLSConfig: &tls.Config{
+			Certificates: []tls.Certificate{leaf},
+			MinVersion:   tls.VersionTLS13,
+			ClientAuth:   tls.RequestClientCert,
+		},
 	}
 
 	done := make(chan struct{})
@@ -137,14 +150,85 @@ func (n *Network) Start(ctx context.Context, handler http.Handler, hosts ...stri
 	return nil
 }
 
+// Passthrough puts a TCP forwarder in front of host, as a load balancer
+// that does not terminate TLS would be. A client that dials host from now
+// on reaches the forwarder, which copies bytes both ways to the server
+// that was there. The TLS connection is still between the client and that
+// server, so the server sees the client's certificate.
+func (n *Network) Passthrough(tb testing.TB, host string) {
+	tb.Helper()
+
+	name := net.JoinHostPort(host, "443")
+	n.mu.RLock()
+	target, ok := n.hosts[name]
+	n.mu.RUnlock()
+	if !ok {
+		tb.Fatalf("mcptest: %s is not on the test network", host)
+	}
+
+	var lc net.ListenConfig
+	listener, err := lc.Listen(tb.Context(), "tcp", "127.0.0.1:0")
+	if err != nil {
+		tb.Fatalf("listen for the passthrough to %s: %v", host, err)
+	}
+
+	n.mu.Lock()
+	n.listeners = append(n.listeners, listener)
+	n.hosts[name] = listener.Addr().String()
+	n.mu.Unlock()
+
+	n.forwards.Go(func() {
+		for {
+			conn, err := listener.Accept()
+			if err != nil {
+				// The listener was closed with the network.
+				return
+			}
+			n.forwards.Go(func() { n.forward(conn, target) })
+		}
+	})
+}
+
+// forward copies bytes between conn and target until either side closes.
+//
+// A copy ends with an error when the other side closes the connection,
+// which is how every forwarded connection ends, and closing a connection
+// the other side already closed fails the same way. None of those errors
+// says anything about a test.
+func (n *Network) forward(conn net.Conn, target string) {
+	defer conn.Close() //nolint:errcheck // see above
+
+	dialer := &net.Dialer{Timeout: 5 * time.Second}
+	upstream, err := dialer.Dial("tcp", target)
+	if err != nil {
+		return
+	}
+	defer upstream.Close() //nolint:errcheck // see above
+
+	done := make(chan struct{}, 1)
+	n.forwards.Go(func() {
+		_, _ = io.Copy(upstream, conn) //nolint:errcheck // see above
+		done <- struct{}{}
+	})
+	_, _ = io.Copy(conn, upstream) //nolint:errcheck // see above
+	// Unblock the other copy, which is reading from conn.
+	_ = conn.Close() //nolint:errcheck // see above
+	<-done
+}
+
 // Close stops every server on the network and waits for them to finish.
 func (n *Network) Close() error {
 	n.mu.Lock()
-	servers, stopped := n.servers, n.stopped
-	n.servers, n.stopped = nil, nil
+	servers, stopped, listeners := n.servers, n.stopped, n.listeners
+	n.servers, n.stopped, n.listeners = nil, nil, nil
 	n.mu.Unlock()
 
 	var errs []error
+	for _, listener := range listeners {
+		if err := listener.Close(); err != nil {
+			errs = append(errs, err)
+		}
+	}
 	for _, server := range servers {
 		if err := server.Close(); err != nil {
 			errs = append(errs, err)
@@ -153,6 +237,7 @@ func (n *Network) Close() error {
 	for _, done := range stopped {
 		<-done
 	}
+	n.forwards.Wait()
 
 	return errors.Join(errs...)
 }
@@ -161,9 +246,20 @@ func (n *Network) Close() error {
 // and can dial only hosts started with [Network.Serve]. It follows no
 // redirects.
 func (n *Network) Client() *http.Client {
+	return n.client(nil)
+}
+
+// ClientWithCertificate is [Network.Client] for a caller that presents
+// certificate to every server, as a workload with an X.509-SVID does. See
+// [WorkloadCA.SVID].
+func (n *Network) ClientWithCertificate(certificate *tls.Certificate) *http.Client {
+	return n.client([]tls.Certificate{*certificate})
+}
+
+func (n *Network) client(certificates []tls.Certificate) *http.Client {
 	dialer := &net.Dialer{Timeout: 5 * time.Second}
 	transport := &http.Transport{
-		TLSClientConfig: &tls.Config{RootCAs: n.pool, MinVersion: tls.VersionTLS13},
+		TLSClientConfig: &tls.Config{RootCAs: n.pool, MinVersion: tls.VersionTLS13, Certificates: certificates},
 		DialContext: func(ctx context.Context, network, addr string) (net.Conn, error) {
 			n.mu.RLock()
 			target, ok := n.hosts[addr]

@@ -20,10 +20,11 @@ version: "2"
 run:
   timeout: 5m
   tests: true
-  # The live Keycloak trial is behind this tag. Linting with it keeps that
-  # file compiling; it changes no other package.
+  # The live Keycloak and SPIRE trials are behind these tags. Linting with
+  # them keeps those files compiling; they change no other package.
   build-tags:
     - keycloak
+    - spire
   relative-path-mode: wd
   allow-parallel-runners: true
 

@@ -41,6 +41,7 @@ oauth/resource/   # metadata, challenge, token verification
 oauth/issuer/     # optional authorization server integration
 telemetry/prom/   # optional Prometheus observer
 telemetry/oteltrace/  # optional OpenTelemetry observer
+workload/spiffe/  # optional verifier of a TLS peer's X.509-SVID; the only user of go-spiffe
 mcptest/          # test clients and fixtures
 cmd/mcpkit/       # CLI main package: keep thin
 internal/gen/     # binding file, normalization, emission, owned-output checks
@@ -68,6 +69,9 @@ Dependency rules (ADR-0001):
 - No global registration on import.
 - Only a verifier in this module, today `oauth/resource`, binds a principal with
   `internal/authctx`. Do not export a way to bind one.
+- Only `workload/...` links go-spiffe, and it does not link gRPC. A token never
+  supplies a workload: `oauth/resource` takes it from the TLS peer or leaves it
+  empty.
 - `examples/` uses public APIs only.
 - Keep application types out of shared packages.
 
@@ -82,6 +86,9 @@ Dependency rules (ADR-0001):
 - `just keycloak-trial` runs the tests tagged `keycloak` against a disposable
   local Keycloak container and removes it. It needs Docker and is not part of
   `just check`.
+- `just spire-trial` builds the tests tagged `spire` for Linux and runs them
+  inside a disposable local SPIRE agent's container, then removes it and its
+  server. It needs Docker and is not part of `just check`.
 - `just build` compiles every package and builds `build/bin/mcpkit`.
 - `just generate` rewrites the committed bindings from their contracts.
   `just generate-check` fails when they are out of date or edited, and is part

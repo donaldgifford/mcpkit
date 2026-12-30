@@ -54,13 +54,12 @@ func (h *hostAdapter) verify(ctx context.Context, token string) (*identity.Princ
 		return nil, "", refused(HostIssuer, OutcomeInvalid, errors.New("host verifier returned an incomplete principal"))
 	}
 
-	// The host may keep or reuse what it returned, so bind a copy.
+	// The host may keep or reuse what it returned, so bind a copy. A
+	// token says nothing about the workload that sent it, so whatever
+	// the host put there is dropped: see [WorkloadVerifier].
 	bound := *principal
 	bound.Scopes = append([]string(nil), principal.Scopes...)
-	if principal.Workload != nil {
-		workload := *principal.Workload
-		bound.Workload = &workload
-	}
+	bound.Workload = nil
 
 	return &bound, HostIssuer, nil
 }

@@ -8,6 +8,7 @@ import (
 	"net/http"
 	"strings"
 
+	"github.com/donaldgifford/mcpkit/identity"
 	"github.com/donaldgifford/mcpkit/internal/authctx"
 )
 
@@ -76,6 +77,9 @@ func (p *Protection) MetadataURL() string { return p.metadataURL }
 // caller missing a required scope is answered with 403 and
 // insufficient_scope. Otherwise the verified principal is bound to the
 // request context and next runs.
+//
+// With a [WorkloadVerifier], a caller that presented a client certificate
+// which does not verify is answered with 403 and no challenge.
 func (p *Protection) Protect(next http.Handler) http.Handler {
 	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		ctx := r.Context()
@@ -102,6 +106,17 @@ func (p *Protection) Protect(next http.Handler) http.Handler {
 			return
 		}
 
+		workload, err := p.peerWorkload(ctx, r)
+		if err != nil {
+			p.observe(ctx, issuer, OutcomeWorkloadRefused)
+			// Not a challenge: the token is good, and sending the client
+			// back to its authorization server would not help it.
+			http.Error(w, http.StatusText(http.StatusForbidden), http.StatusForbidden)
+
+			return
+		}
+		principal.Workload = workload
+
 		for _, scope := range p.settings.requiredScopes {
 			if !principal.HasScope(scope) {
 				p.observe(ctx, issuer, OutcomeInsufficientScope)
@@ -117,6 +132,29 @@ func (p *Protection) Protect(next http.Handler) http.Handler {
 }
 
 // observe reports one credential check to the configured observer.
+// peerWorkload returns the workload the request's TLS peer certificate
+// proves, or nil when no certificate was presented or no verifier is
+// configured. A certificate that was presented and does not verify is an
+// error: the request is refused, not served as if no evidence had been
+// offered.
+func (p *Protection) peerWorkload(ctx context.Context, r *http.Request) (*identity.VerifiedWorkload, error) {
+	if p.settings.workload == nil || r.TLS == nil || len(r.TLS.PeerCertificates) == 0 {
+		return nil, nil //nolint:nilnil // no evidence is a valid answer, and not an error
+	}
+
+	workload, err := p.settings.workload.VerifyPeer(ctx, r.TLS, p.settings.now())
+	if err != nil {
+		return nil, err
+	}
+	if workload == nil || workload.SPIFFEID == "" {
+		return nil, errors.New("workload verifier accepted a certificate without naming a workload")
+	}
+	// The verifier may keep what it returned, so bind a copy.
+	verified := *workload
+
+	return &verified, nil
+}
+
 func (p *Protection) observe(ctx context.Context, issuer string, outcome Outcome) {
 	if p.settings.observer != nil {
 		p.settings.observer.TokenVerified(ctx, issuer, outcome)

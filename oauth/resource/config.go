@@ -100,6 +100,11 @@ type Config struct {
 	HTTPClient *http.Client
 	// Observer, when set, is told the outcome of every credential check.
 	Observer Observer
+	// Workload, when set, verifies the certificate a caller presented on
+	// its TLS connection and records the workload it proves on the
+	// principal. See [WorkloadVerifier] for what follows from it and what
+	// does not.
+	Workload WorkloadVerifier
 }
 
 // allowedAlgorithms are the asymmetric JWS algorithms a config may name.
@@ -133,6 +138,7 @@ type settings struct {
 	now             func() time.Time
 	client          *http.Client
 	observer        Observer
+	workload        WorkloadVerifier
 }
 
 func (c *Config) validate() (*settings, error) {
@@ -173,6 +179,7 @@ func (c *Config) validate() (*settings, error) {
 		now:             now,
 		client:          fetchClient(c.HTTPClient),
 		observer:        c.Observer,
+		workload:        c.Workload,
 	}, nil
 }
 

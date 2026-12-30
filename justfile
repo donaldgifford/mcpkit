@@ -153,6 +153,11 @@ generate-check:
 keycloak-trial:
     @./scripts/keycloak-trial.sh
 
+# Run the live workload trial against a disposable local SPIRE (needs docker)
+[group('test')]
+spire-trial:
+    @./scripts/spire-trial.sh
+
 # Format code with gofmt + goimports
 [group('lint')]
 fmt:
