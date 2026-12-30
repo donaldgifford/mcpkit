@@ -1,0 +1,52 @@
+---
+# yaml-language-server: $schema=https://www.schemastore.org/pull-request-labeler.json
+# labels.sh creates any labels listed here that don't exist yet.
+go:
+  - changed-files:
+      - any-glob-to-any-file: "**/*.go"
+
+dependencies:
+  - changed-files:
+      - any-glob-to-any-file: mise.toml
+      - any-glob-to-any-file: renovate.json5
+      - any-glob-to-any-file: renovate.json
+      - any-glob-to-any-file: "go.mod"
+      - any-glob-to-any-file: "go.sum"
+
+# Add 'Documentation' label to any changes within 'docs' folder or any subfolders
+documentation:
+  - changed-files:
+      - any-glob-to-any-file: docs/**
+      - any-glob-to-any-file: README.md
+      - any-glob-to-any-file: .docz.yaml
+
+ci:
+  - changed-files:
+      - any-glob-to-any-file: .github/**
+      - any-glob-to-any-file: justfile
+
+repo:
+  - changed-files:
+      - any-glob-to-any-file: .codecov.yaml
+      - any-glob-to-any-file: .codecov.yml
+      - any-glob-to-any-file: .markdownlint.yaml
+      - any-glob-to-any-file: .prettierrc.yaml
+      - any-glob-to-any-file: .golangci.yml
+      - any-glob-to-any-file: .yamlfmt.yml
+      - any-glob-to-any-file: .yamllint.yml
+      - any-glob-to-any-file: scripts/**.sh
+
+# Branch-prefix labels. Branches are named <type>/<description>, with
+# feat, fix, chore, docs or bug as the type.
+feature:
+  - head-branch: ["^feat/", "^feature/"]
+fix:
+  - head-branch: ["^fix/"]
+bug:
+  - head-branch: ["^bug/"]
+chore:
+  - head-branch: ["^chore/"]
+docs:
+  - head-branch: ["^docs/"]
+security:
+  - head-branch: ["^security/"]

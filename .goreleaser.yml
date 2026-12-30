@@ -1,0 +1,90 @@
+---
+# yaml-language-server: $schema=https://goreleaser.com/static/schema.json
+# goreleaser config for mcpkit — CLI archives + checksums + SBOMs + the
+# GitHub Release. Invoked by the `binary` job in
+# .github/workflows/release.yml on the tag cut by bump-version. The same
+# tag is the Go module version consumers pin (ADR-0001).
+version: 2
+
+project_name: mcpkit
+
+builds:
+  - id: mcpkit
+    main: ./cmd/mcpkit
+    binary: mcpkit
+    env:
+      - CGO_ENABLED=0
+    flags:
+      - -trimpath
+    ldflags:
+      - -s -w
+      - -X main.version={{ .Version }}
+      - -X main.commit={{ .Commit }}
+      - -X main.date={{ .Date }}
+    goos:
+      - linux
+      - darwin
+    goarch:
+      - amd64
+      - arm64
+
+archives:
+  - id: default
+    name_template: '{{ .ProjectName }}_{{ .Version }}_{{ .Os }}_{{ .Arch }}'
+    formats: ["tar.gz"]
+    files:
+      - none*
+
+sboms:
+  - id: archives
+    artifacts: archive
+    documents:
+      - "${artifact}.spdx.json"
+    cmd: syft
+    args: ["$artifact", "--output", "spdx-json=$document"]
+
+checksum:
+  name_template: 'checksums.txt'
+
+changelog:
+  use: github
+  sort: asc
+  filters:
+    exclude:
+      - "^docs:"
+      - "^test:"
+      - "^chore:"
+      - Merge pull request
+      - Merge branch
+  groups:
+    - title: Features
+      regexp: "^feat:"
+      order: 0
+    - title: Bug Fixes
+      regexp: "^fix:"
+      order: 1
+    - title: Others
+      order: 999
+
+release:
+  github:
+    owner: donaldgifford
+    name: mcpkit
+  draft: false
+  prerelease: auto
+  mode: prepend
+  header: |
+    ## Release {{ .Tag }} ({{ .Date }})
+
+    Library:
+
+    ```text
+    go get github.com/donaldgifford/mcpkit@{{ .Tag }}
+    ```
+
+  footer: |
+    ---
+    **Full Changelog**: https://github.com/donaldgifford/mcpkit/compare/{{ .PreviousTag }}...{{ .Tag }}
+
+snapshot:
+  version_template: '{{ .Tag }}-dev'
