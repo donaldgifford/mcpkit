@@ -208,13 +208,20 @@ func writeBindings(w *writer, m *Model) {
 			w.p("")
 		}
 		w.comment("\t", fmt.Sprintf("%s serves the tool %s, bound to %s %s (%s).", t.Method, t.Name, t.HTTPMethod, t.Path, t.OperationID))
-		w.p("\t%s(ctx context.Context, input %s) (%s, error)", t.Method, t.Input.Name, t.Output.Name)
+		w.p("\t%s(ctx context.Context, input %s) (%s, error)", t.Method, t.Input.Name, t.OutputName)
 	}
 	w.p("}")
 
 	for _, t := range m.Tools {
 		writeStruct(w, t.Input)
-		writeStruct(w, t.Output)
+		if !t.OutputShared {
+			writeStruct(w, t.Output)
+
+			continue
+		}
+		w.p("")
+		w.comment("", fmt.Sprintf("%s is the output of the tool %q: the contract's schema %s.", t.OutputName, t.Name, t.Output.Name))
+		w.p("type %s = %s", t.OutputName, t.Output.Name)
 	}
 	for _, s := range m.Structs {
 		writeStruct(w, s)
@@ -387,16 +394,16 @@ func writeRegister(w *writer, m *Model) {
 
 	for _, t := range m.Tools {
 		w.p("")
-		w.p("if err := mcpkit.AddTool[%s, %s](r, &mcpkit.Tool{", t.Input.Name, t.Output.Name)
+		w.p("if err := mcpkit.AddTool[%s, %s](r, &mcpkit.Tool{", t.Input.Name, t.OutputName)
 		w.p("Name: %s,", strconv.Quote(t.Name))
 		w.p("Description: %s,", strconv.Quote(t.Description))
 		w.p("Permission: %s,", strconv.Quote(t.Permission))
 		w.p("Effect: mcpkit.EffectRead,")
 		if t.Input.Validated() {
 			w.use("context")
-			w.p("}, func(ctx context.Context, input %s) (%s, error) {", t.Input.Name, t.Output.Name)
+			w.p("}, func(ctx context.Context, input %s) (%s, error) {", t.Input.Name, t.OutputName)
 			w.p("if err := input.validate(); err != nil {")
-			w.p("var zero %s", t.Output.Name)
+			w.p("var zero %s", t.OutputName)
 			w.p("")
 			w.p("return zero, err")
 			w.p("}")
@@ -426,8 +433,8 @@ func writeContract(w *writer, m *Model) {
 	w.p("var _ Service = mcpkitContractService{}")
 	for _, t := range m.Tools {
 		w.p("")
-		w.p("func (mcpkitContractService) %s(context.Context, %s) (%s, error) {", t.Method, t.Input.Name, t.Output.Name)
-		w.p("return %s{}, nil", t.Output.Name)
+		w.p("func (mcpkitContractService) %s(context.Context, %s) (%s, error) {", t.Method, t.Input.Name, t.OutputName)
+		w.p("return %s{}, nil", t.OutputName)
 		w.p("}")
 	}
 
@@ -519,7 +526,10 @@ func writeContractSchemas(w *writer, m *Model) {
 	w.p("}{")
 	all := make([]*Struct, 0, 2*len(m.Tools)+len(m.Structs))
 	for _, t := range m.Tools {
-		all = append(all, t.Input, t.Output)
+		all = append(all, t.Input)
+		if !t.OutputShared {
+			all = append(all, t.Output)
+		}
 	}
 	all = append(all, m.Structs...)
 	for _, s := range all {

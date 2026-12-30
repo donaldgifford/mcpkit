@@ -1,0 +1,1 @@
+openapi.yaml:504:7: error: in FieldCollision, "createdAt" and "created_at" both become the Go field CreatedAt (selected by tool "tool_a")

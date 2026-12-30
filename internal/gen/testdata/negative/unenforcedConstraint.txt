@@ -1,0 +1,1 @@
+openapi.yaml:163:13: error: the constraint "multipleOf" on an input is not supported: generated code would not enforce it (selected by tool "tool_a")

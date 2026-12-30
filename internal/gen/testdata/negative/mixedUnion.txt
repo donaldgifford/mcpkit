@@ -1,0 +1,1 @@
+openapi.yaml:419:15: error: a choice between schemas (oneOf, anyOf) is supported only when every one is an object: this one is not (selected by tool "tool_a")

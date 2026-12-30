@@ -1,0 +1,1 @@
+openapi.yaml:424:11: error: a value of more than one type (string, integer) is not supported (selected by tool "tool_a")

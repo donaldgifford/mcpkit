@@ -1,0 +1,1 @@
+openapi.yaml:32:7: error: operation "noSuccess" declares no successful response (selected by tool "tool_a")

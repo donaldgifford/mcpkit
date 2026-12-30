@@ -1,0 +1,1 @@
+openapi.yaml:201:7: error: in ToolAInput, "pageSize" and "page_size" both become the Go field PageSize (selected by tool "tool_a")

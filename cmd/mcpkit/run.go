@@ -53,6 +53,12 @@ const (
 	cmdCheck    = "check"
 )
 
+// The commands that read nothing.
+const (
+	cmdVersion = "version"
+	cmdHelp    = "help"
+)
+
 // console is where the command prints. It remembers the first write that
 // failed, so that a result nobody could read is not reported as success.
 type console struct {
@@ -92,11 +98,11 @@ func dispatch(c *console, args []string) int {
 	switch name := args[0]; name {
 	case cmdValidate, cmdGenerate, cmdCheck:
 		return generator(c, name, args[1:])
-	case "version", "-version", "--version":
+	case cmdVersion, "-" + cmdVersion, "--" + cmdVersion:
 		c.outf("mcpkit %s (%s, %s)\n", version, commit, date)
 
 		return exitOK
-	case "help", "-h", "-help", "--help":
+	case cmdHelp, "-h", "-" + cmdHelp, "--" + cmdHelp:
 		c.outf("%s", usage)
 
 		return exitOK
@@ -154,7 +160,11 @@ func generator(c *console, name string, args []string) int {
 	case cmdCheck:
 		return check(c, root, cfg, files)
 	default:
-		c.outf("%s: valid: %d tools from %s\n", cfg.File, len(model.Tools), cfg.Source)
+		noun := "tools"
+		if len(model.Tools) == 1 {
+			noun = "tool"
+		}
+		c.outf("%s: valid: %d %s from %s\n", cfg.File, len(model.Tools), noun, cfg.Source)
 
 		return exitOK
 	}

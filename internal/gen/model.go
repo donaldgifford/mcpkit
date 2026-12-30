@@ -35,7 +35,14 @@ type ToolModel struct {
 	// Method is the name of the Service method.
 	Method string
 	Input  *Struct
-	Output *Struct
+	// Output is the result type and OutputName the name the tool gives
+	// it. When the response is a component schema, the struct is the
+	// component's, listed in Model.Structs, and OutputName is an alias
+	// for it: two tools that return the same schema then return the same
+	// Go type. Otherwise the struct is the tool's own and has that name.
+	Output       *Struct
+	OutputName   string
+	OutputShared bool
 }
 
 // Struct is a generated struct type.

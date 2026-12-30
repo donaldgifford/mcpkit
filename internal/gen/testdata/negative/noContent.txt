@@ -1,0 +1,1 @@
+openapi.yaml:39:9: error: the 204 response of operation "noContent" has no content: a tool result must be a JSON object (selected by tool "tool_a")

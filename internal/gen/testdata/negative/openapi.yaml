@@ -1,0 +1,516 @@
+---
+# Every operation here has one thing wrong with it that format 1 rejects.
+# The tests select them one at a time and compare the findings, with their
+# positions, against the .txt file of the same name.
+openapi: 3.1.0
+info:
+  title: Rejections
+  version: 0.0.0
+paths:
+  /post:
+    post:
+      operationId: postThing
+      responses:
+        "200": {$ref: "#/components/responses/Thing"}
+  /body:
+    get:
+      operationId: getWithBody
+      requestBody:
+        content:
+          application/json:
+            schema: {type: object}
+      responses:
+        "200": {$ref: "#/components/responses/Thing"}
+  /two-success:
+    get:
+      operationId: twoSuccess
+      responses:
+        "200": {$ref: "#/components/responses/Thing"}
+        "206": {$ref: "#/components/responses/Thing"}
+  /no-success:
+    get:
+      operationId: noSuccess
+      responses:
+        "404": {$ref: "#/components/responses/Thing"}
+  /no-content:
+    get:
+      operationId: noContent
+      responses:
+        "204":
+          description: Nothing.
+  /text-only:
+    get:
+      operationId: textOnly
+      responses:
+        "200":
+          description: Text.
+          content:
+            text/plain:
+              schema: {type: string}
+  /two-media:
+    get:
+      operationId: twoMedia
+      responses:
+        "200":
+          description: Two representations.
+          content:
+            application/json:
+              schema: {$ref: "#/components/schemas/Thing"}
+            text/csv:
+              schema: {type: string}
+  /no-schema:
+    get:
+      operationId: noSchema
+      responses:
+        "200":
+          description: JSON of no declared shape.
+          content:
+            application/json: {}
+  /array-response:
+    get:
+      operationId: arrayResponse
+      responses:
+        "200":
+          description: A list at the top.
+          content:
+            application/json:
+              schema:
+                type: array
+                items: {$ref: "#/components/schemas/Thing"}
+  /open-response:
+    get:
+      operationId: openResponse
+      responses:
+        "200":
+          description: An object with no declared properties.
+          content:
+            application/json:
+              schema:
+                type: object
+                additionalProperties: true
+  /header-param:
+    get:
+      operationId: headerParam
+      parameters:
+        - name: If-None-Match
+          in: header
+          schema: {type: string}
+      responses:
+        "200": {$ref: "#/components/responses/Thing"}
+  /object-param:
+    get:
+      operationId: objectParam
+      parameters:
+        - name: filter
+          in: query
+          schema:
+            type: object
+            properties:
+              name: {type: string}
+      responses:
+        "200": {$ref: "#/components/responses/Thing"}
+  /union-param:
+    get:
+      operationId: unionParam
+      parameters:
+        - name: key
+          in: query
+          schema:
+            oneOf:
+              - type: string
+              - type: integer
+      responses:
+        "200": {$ref: "#/components/responses/Thing"}
+  /content-param:
+    get:
+      operationId: contentParam
+      parameters:
+        - name: filter
+          in: query
+          content:
+            application/json:
+              schema: {type: string}
+      responses:
+        "200": {$ref: "#/components/responses/Thing"}
+  /schemaless-param:
+    get:
+      operationId: schemalessParam
+      parameters:
+        - name: anything
+          in: query
+          schema: {}
+      responses:
+        "200": {$ref: "#/components/responses/Thing"}
+  /bad-pattern:
+    get:
+      operationId: badPattern
+      parameters:
+        - name: q
+          in: query
+          schema:
+            type: string
+            pattern: "(?<=a)b"
+      responses:
+        "200": {$ref: "#/components/responses/Thing"}
+  /unenforced:
+    get:
+      operationId: unenforcedConstraint
+      parameters:
+        - name: step
+          in: query
+          schema:
+            type: integer
+            multipleOf: 5
+      responses:
+        "200": {$ref: "#/components/responses/Thing"}
+  /fraction-bound:
+    get:
+      operationId: fractionBound
+      parameters:
+        - name: n
+          in: query
+          schema:
+            type: integer
+            minimum: 0.5
+      responses:
+        "200": {$ref: "#/components/responses/Thing"}
+  /number-enum:
+    get:
+      operationId: numberEnum
+      parameters:
+        - name: level
+          in: query
+          schema:
+            type: integer
+            enum: [1, 2, 3]
+      responses:
+        "200": {$ref: "#/components/responses/Thing"}
+  /int-format:
+    get:
+      operationId: intFormat
+      parameters:
+        - name: n
+          in: query
+          schema:
+            type: integer
+            format: uint8
+      responses:
+        "200": {$ref: "#/components/responses/Thing"}
+  /same-name:
+    get:
+      operationId: sameName
+      parameters:
+        - name: page_size
+          in: query
+          schema: {type: integer}
+        - name: pageSize
+          in: query
+          schema: {type: integer}
+      responses:
+        "200": {$ref: "#/components/responses/Thing"}
+  /digit-name:
+    get:
+      operationId: digitName
+      parameters:
+        - name: 9lives
+          in: query
+          schema: {type: integer}
+      responses:
+        "200": {$ref: "#/components/responses/Thing"}
+  /dup-a:
+    get:
+      operationId: duplicated
+      responses:
+        "200": {$ref: "#/components/responses/Thing"}
+  /dup-b:
+    get:
+      operationId: duplicated
+      responses:
+        "200": {$ref: "#/components/responses/Thing"}
+  /mixed-union:
+    get:
+      operationId: mixedUnion
+      responses:
+        "200": {$ref: "#/components/responses/MixedUnion"}
+  /multi-type:
+    get:
+      operationId: multiType
+      responses:
+        "200": {$ref: "#/components/responses/MultiType"}
+  /recursive:
+    get:
+      operationId: recursive
+      responses:
+        "200": {$ref: "#/components/responses/Node"}
+  /remote-ref:
+    get:
+      operationId: remoteRef
+      responses:
+        "200": {$ref: "#/components/responses/RemoteRef"}
+  /missing-ref:
+    get:
+      operationId: missingRef
+      responses:
+        "200": {$ref: "#/components/responses/MissingRef"}
+  /ref-loop:
+    get:
+      operationId: refLoop
+      responses:
+        "200": {$ref: "#/components/responses/RefLoop"}
+  /ref-siblings:
+    get:
+      operationId: refSiblings
+      responses:
+        "200": {$ref: "#/components/responses/RefSiblings"}
+  /all-of:
+    get:
+      operationId: allOfTwo
+      responses:
+        "200": {$ref: "#/components/responses/AllOfTwo"}
+  /open-struct:
+    get:
+      operationId: openStruct
+      responses:
+        "200": {$ref: "#/components/responses/OpenStruct"}
+  /not-keyword:
+    get:
+      operationId: notKeyword
+      responses:
+        "200": {$ref: "#/components/responses/NotKeyword"}
+  /nullable-30:
+    get:
+      operationId: nullable30
+      responses:
+        "200": {$ref: "#/components/responses/Nullable30"}
+  /untyped-properties:
+    get:
+      operationId: untypedProperties
+      responses:
+        "200": {$ref: "#/components/responses/UntypedProperties"}
+  /enum-not-strings:
+    get:
+      operationId: enumNotStrings
+      responses:
+        "200": {$ref: "#/components/responses/EnumNotStrings"}
+  /type-collision:
+    get:
+      operationId: typeCollision
+      responses:
+        "200": {$ref: "#/components/responses/TypeCollision"}
+  /field-collision:
+    get:
+      operationId: fieldCollision
+      responses:
+        "200": {$ref: "#/components/responses/FieldCollision"}
+  /tag-name:
+    get:
+      operationId: tagName
+      responses:
+        "200": {$ref: "#/components/responses/TagName"}
+  /duplicate-key:
+    get:
+      operationId: duplicateKey
+      responses:
+        "200": {$ref: "#/components/responses/DuplicateKey"}
+components:
+  responses:
+    Thing:
+      description: A thing.
+      content:
+        application/json:
+          schema: {$ref: "#/components/schemas/Thing"}
+    MixedUnion:
+      description: A choice that is not between objects.
+      content:
+        application/json:
+          schema: {$ref: "#/components/schemas/MixedUnion"}
+    MultiType:
+      description: A value of two types.
+      content:
+        application/json:
+          schema: {$ref: "#/components/schemas/MultiType"}
+    Node:
+      description: A tree.
+      content:
+        application/json:
+          schema: {$ref: "#/components/schemas/Node"}
+    RemoteRef:
+      description: A schema in another document.
+      content:
+        application/json:
+          schema: {$ref: "#/components/schemas/RemoteRef"}
+    MissingRef:
+      description: A schema that is not there.
+      content:
+        application/json:
+          schema: {$ref: "#/components/schemas/MissingRef"}
+    RefLoop:
+      description: References that lead back to themselves.
+      content:
+        application/json:
+          schema: {$ref: "#/components/schemas/LoopA"}
+    RefSiblings:
+      description: A reference with a keyword beside it.
+      content:
+        application/json:
+          schema: {$ref: "#/components/schemas/RefSiblings"}
+    AllOfTwo:
+      description: Two schemas combined.
+      content:
+        application/json:
+          schema: {$ref: "#/components/schemas/AllOfTwo"}
+    OpenStruct:
+      description: Declared and additional properties.
+      content:
+        application/json:
+          schema: {$ref: "#/components/schemas/OpenStruct"}
+    NotKeyword:
+      description: A keyword that is not modeled.
+      content:
+        application/json:
+          schema: {$ref: "#/components/schemas/NotKeyword"}
+    Nullable30:
+      description: The OpenAPI 3.0 way to allow null.
+      content:
+        application/json:
+          schema: {$ref: "#/components/schemas/Nullable30"}
+    UntypedProperties:
+      description: Properties with no type beside them.
+      content:
+        application/json:
+          schema: {$ref: "#/components/schemas/UntypedProperties"}
+    EnumNotStrings:
+      description: A string enum that lists a number.
+      content:
+        application/json:
+          schema: {$ref: "#/components/schemas/EnumNotStrings"}
+    TypeCollision:
+      description: Two schemas that make one Go name.
+      content:
+        application/json:
+          schema: {$ref: "#/components/schemas/TypeCollision"}
+    FieldCollision:
+      description: Two properties that make one Go field.
+      content:
+        application/json:
+          schema: {$ref: "#/components/schemas/FieldCollision"}
+    TagName:
+      description: A property name a struct tag cannot hold.
+      content:
+        application/json:
+          schema: {$ref: "#/components/schemas/TagName"}
+    DuplicateKey:
+      description: A mapping with a key twice.
+      content:
+        application/json:
+          schema: {$ref: "#/components/schemas/DuplicateKey"}
+  schemas:
+    Thing:
+      type: object
+      required: [id]
+      properties:
+        id: {type: integer, format: int64}
+    MixedUnion:
+      type: object
+      properties:
+        value:
+          oneOf:
+            - $ref: "#/components/schemas/Thing"
+            - type: string
+    MultiType:
+      type: object
+      properties:
+        value:
+          type: [string, integer]
+    Node:
+      type: object
+      properties:
+        children:
+          type: array
+          items: {$ref: "#/components/schemas/Node"}
+    RemoteRef:
+      type: object
+      properties:
+        other: {$ref: "https://example.test/schemas.yaml#/Other"}
+        elsewhere: {$ref: "#/paths/~1post"}
+    MissingRef:
+      type: object
+      properties:
+        gone: {$ref: "#/components/schemas/NotThere"}
+    LoopA: {$ref: "#/components/schemas/LoopB"}
+    LoopB: {$ref: "#/components/schemas/LoopA"}
+    RefSiblings:
+      type: object
+      properties:
+        thing:
+          $ref: "#/components/schemas/Thing"
+          description: A description beside a reference is allowed.
+          maxProperties: 3
+    AllOfTwo:
+      type: object
+      properties:
+        both:
+          allOf:
+            - $ref: "#/components/schemas/Thing"
+            - type: object
+              properties:
+                extra: {type: string}
+    OpenStruct:
+      type: object
+      properties:
+        inner:
+          type: object
+          properties:
+            known: {type: string}
+          additionalProperties: true
+    NotKeyword:
+      type: object
+      properties:
+        value:
+          type: string
+          not: {const: forbidden}
+    Nullable30:
+      type: object
+      properties:
+        value:
+          type: string
+          nullable: true
+    UntypedProperties:
+      type: object
+      properties:
+        inner:
+          properties:
+            a: {type: string}
+    EnumNotStrings:
+      type: object
+      properties:
+        level:
+          type: string
+          enum: [low, 2]
+    TypeCollision:
+      type: object
+      properties:
+        first: {$ref: "#/components/schemas/audit_log"}
+        second: {$ref: "#/components/schemas/AuditLog"}
+    audit_log:
+      type: object
+      properties:
+        a: {type: string}
+    AuditLog:
+      type: object
+      properties:
+        b: {type: string}
+    FieldCollision:
+      type: object
+      properties:
+        created_at: {type: string}
+        createdAt: {type: string}
+    TagName:
+      type: object
+      properties:
+        "first name": {type: string}
+    DuplicateKey:
+      type: object
+      properties:
+        a: {type: string}
+        a: {type: integer}  # yamllint disable-line rule:key-duplicates

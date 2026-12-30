@@ -1,0 +1,1 @@
+openapi.yaml:104:11: error: parameter "filter" is not a string, a number, a boolean or a list of those, which is not supported (selected by tool "tool_a")

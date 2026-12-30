@@ -14,6 +14,8 @@ bin_dir           := build_dir + "/bin"
 coverage_out      := "coverage.out"
 allowed_licenses  := "Apache-2.0,MIT,BSD-2-Clause,BSD-3-Clause,ISC,MPL-2.0"
 goimports_local   := "github.com/" + project_owner
+# Binding files whose generated output is committed.
+binding_files     := "examples/guardian/mcpkit.hcl internal/gen/shapes/mcpkit.hcl"
 
 # Version info derived from git; falls back to dev when not in a repo or tag-less.
 commit_hash := `git rev-parse --short HEAD 2>/dev/null || echo unknown`
@@ -39,10 +41,10 @@ build-cli:
         -o {{ bin_dir }}/{{ project_name }} ./cmd/{{ project_name }}
     @echo "✓ CLI built"
 
-# Regenerate the examples' bindings from their contracts
+# Regenerate the committed bindings from their contracts
 [group('build')]
 generate:
-    @go run ./cmd/{{ project_name }} generate examples/guardian/mcpkit.hcl
+    @for f in {{ binding_files }}; do go run ./cmd/{{ project_name }} generate "$f" || exit 1; done
 
 # Remove build artifacts and the Go build cache
 [group('build')]
@@ -141,10 +143,10 @@ diff-check:
 deps-check:
     @./scripts/deps-check.sh
 
-# Check that the examples' generated bindings match their contracts
+# Check that the committed bindings are what the generator writes today
 [group('lint')]
 generate-check:
-    @go run ./cmd/{{ project_name }} check examples/guardian/mcpkit.hcl
+    @for f in {{ binding_files }}; do go run ./cmd/{{ project_name }} check "$f" || exit 1; done
 
 # Run the live Keycloak trial against a disposable local container (needs docker)
 [group('test')]

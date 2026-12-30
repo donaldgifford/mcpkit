@@ -1,0 +1,2 @@
+openapi.yaml:434:23: error: remote reference "https://example.test/schemas.yaml#/Other" is not supported: only references into this document are read
+openapi.yaml:435:27: error: reference "#/paths/~1post" is not supported here: expected #/components/schemas/<name>

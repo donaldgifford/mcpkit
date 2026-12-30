@@ -1,0 +1,1 @@
+openapi.yaml:500:7: error: the contract's schema "audit_log" and the contract's schema "AuditLog" both become the Go name AuditLog (selected by tool "tool_a")

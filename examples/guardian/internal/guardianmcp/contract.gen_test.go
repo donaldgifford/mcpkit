@@ -2,7 +2,7 @@
 //
 // Bindings: mcpkit.hcl
 // Contract: api/openapi.yaml (repo-guardian API 2.1.0)
-// mcpkit:checksum sha256:a1b2eca9d01f052208731bac6f55b646ae966707844b407768fb2e8bd8217c92
+// mcpkit:checksum sha256:a96db62dfe0da4efb8ac0473397a85ef89386597954173ce23d81a0716dcb3fe
 
 package guardianmcp
 
@@ -91,22 +91,10 @@ func TestMCPKitContractSchemas(t *testing.T) {
 			typ:  reflect.TypeFor[GetComplianceSummaryInput](),
 		},
 		{
-			name:       "GetComplianceSummaryOutput",
-			typ:        reflect.TypeFor[GetComplianceSummaryOutput](),
-			properties: []string{"compliance", "controls_failing", "evaluated_24h", "finding_age", "last_evaluated_at", "open_prs", "open_prs_by_age", "parked", "parked_by_reason", "policy_version", "remediation_backlog", "tracked"},
-			required:   []string{"compliance", "controls_failing", "evaluated_24h", "finding_age", "open_prs", "open_prs_by_age", "parked", "parked_by_reason", "remediation_backlog", "tracked"},
-		},
-		{
 			name:       "ListRepositoryControlsInput",
 			typ:        reflect.TypeFor[ListRepositoryControlsInput](),
 			properties: []string{"id"},
 			required:   []string{"id"},
-		},
-		{
-			name:       "ListRepositoryControlsOutput",
-			typ:        reflect.TypeFor[ListRepositoryControlsOutput](),
-			properties: []string{"items"},
-			required:   []string{"items"},
 		},
 		{
 			name:       "AgeCount",
@@ -151,10 +139,22 @@ func TestMCPKitContractSchemas(t *testing.T) {
 			required:   []string{"bucket", "control_id", "decision", "effective_mode", "epoch", "mode_source", "requested_mode", "revision", "rules", "source", "state", "version"},
 		},
 		{
+			name:       "RepositoryControlList",
+			typ:        reflect.TypeFor[RepositoryControlList](),
+			properties: []string{"items"},
+			required:   []string{"items"},
+		},
+		{
 			name:       "RuleResult",
 			typ:        reflect.TypeFor[RuleResult](),
 			properties: []string{"evidence", "remediate", "rule_id", "status"},
 			required:   []string{"evidence", "remediate", "rule_id", "status"},
+		},
+		{
+			name:       "Summary",
+			typ:        reflect.TypeFor[Summary](),
+			properties: []string{"compliance", "controls_failing", "evaluated_24h", "finding_age", "last_evaluated_at", "open_prs", "open_prs_by_age", "parked", "parked_by_reason", "policy_version", "remediation_backlog", "tracked"},
+			required:   []string{"compliance", "controls_failing", "evaluated_24h", "finding_age", "open_prs", "open_prs_by_age", "parked", "parked_by_reason", "remediation_backlog", "tracked"},
 		},
 	}
 	for _, tt := range tests {

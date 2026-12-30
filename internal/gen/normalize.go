@@ -76,6 +76,8 @@ type normalizer struct {
 	names map[string]string
 	// named holds the type already built for a component schema.
 	named map[*openapi.Schema]*goType
+	// shared holds the struct built for a component object schema.
+	shared map[*openapi.Schema]*Struct
 	// building holds the schemas being built, to find one that contains
 	// itself.
 	building map[*openapi.Schema]struct{}
@@ -93,6 +95,7 @@ func Normalize(cfg *Config, doc *openapi.Document) (*Model, diag.List) {
 		doc:      doc,
 		names:    map[string]string{},
 		named:    map[*openapi.Schema]*goType{},
+		shared:   map[*openapi.Schema]*Struct{},
 		building: map[*openapi.Schema]struct{}{},
 	}
 	for _, name := range []string{"Service", "Register", "Permissions"} {
@@ -195,21 +198,23 @@ func (n *normalizer) toolModel(t *Tool, method string) *ToolModel {
 
 	origin := fmt.Sprintf("the tool %q", t.Name)
 	input := n.input(method+"Input", origin, op)
-	output := n.output(method+"Output", origin, op)
+	output, shared := n.output(method+"Output", origin, op)
 	if input == nil || output == nil {
 		return nil
 	}
 
 	return &ToolModel{
-		Name:        t.Name,
-		Description: t.Description,
-		Permission:  t.Permission,
-		OperationID: op.ID,
-		HTTPMethod:  strings.ToUpper(op.Method),
-		Path:        op.Path,
-		Method:      method,
-		Input:       input,
-		Output:      output,
+		OutputName:   method + "Output",
+		OutputShared: shared,
+		Name:         t.Name,
+		Description:  t.Description,
+		Permission:   t.Permission,
+		OperationID:  op.ID,
+		HTTPMethod:   strings.ToUpper(op.Method),
+		Path:         op.Path,
+		Method:       method,
+		Input:        input,
+		Output:       output,
 	}
 }
 
@@ -282,21 +287,29 @@ func (n *normalizer) parameter(owner string, p *openapi.Parameter) *Field {
 	return f
 }
 
-// output builds the output struct from the operation's one successful
-// JSON response.
-func (n *normalizer) output(name, origin string, op *openapi.Operation) *Struct {
+// output returns the result type from the operation's one successful JSON
+// response. A response that is a component schema uses the component's
+// type, which shared reports, and name becomes an alias for it.
+func (n *normalizer) output(name, origin string, op *openapi.Operation) (output *Struct, shared bool) {
 	schema := n.responseSchema(op)
-	if schema == nil {
-		return nil
+	if schema == nil || schema.Broken {
+		return nil, false
 	}
 	if len(schema.OneOf)+len(schema.AnyOf)+len(schema.AllOf) > 0 || !schema.Is(openapi.TypeObject) ||
 		len(schema.Properties) == 0 || schema.Nullable {
 		n.contract(schema.Pos, "the response of operation %q is not a JSON object with declared properties, which a tool result must be", op.ID)
 
-		return nil
+		return nil, false
 	}
 
-	return n.structOf(schema, name, "the output of "+origin)
+	if schema.Name == "" {
+		return n.structOf(schema, name, "the output of "+origin), false
+	}
+	if n.objectType(schema, name) == nil || !n.claim(name, "the output of "+origin, schema.Pos) {
+		return nil, false
+	}
+
+	return n.shared[schema], true
 }
 
 // responseSchema returns the schema of the one successful JSON response.
@@ -471,7 +484,16 @@ func tagSafe(doc string) string {
 
 // supported reports the keywords of s that format 1 does not handle.
 func (n *normalizer) supported(s *openapi.Schema, input bool) bool {
+	if s.Broken {
+		// The reader has said why.
+		return false
+	}
 	for _, kw := range s.Unsupported {
+		if kw.Name == "nullable" {
+			n.contract(kw.Pos, `the schema keyword "nullable" is OpenAPI 3.0: in 3.1, write the type as a list that includes "null"`)
+
+			continue
+		}
 		n.contract(kw.Pos, "the schema keyword %q is not supported", kw.Name)
 	}
 	if !input {
@@ -727,6 +749,7 @@ func (n *normalizer) objectType(s *openapi.Schema, hint string) *goType {
 	t := &goType{expr: st.Name}
 	if s.Name != "" {
 		n.named[s] = t
+		n.shared[s] = st
 	}
 
 	return t
@@ -814,13 +837,13 @@ func (n *normalizer) checks(varName string, s *openapi.Schema, t *goType) []Chec
 	if s.MinItems != nil && *s.MinItems > 0 {
 		out = append(out, Check{
 			Failed:  fmt.Sprintf("len(%%s) < %d", *s.MinItems),
-			Message: fmt.Sprintf("have at least %d items", *s.MinItems),
+			Message: "have at least " + count(*s.MinItems, "item"),
 		})
 	}
 	if s.MaxItems != nil {
 		out = append(out, Check{
 			Failed:  fmt.Sprintf("len(%%s) > %d", *s.MaxItems),
-			Message: fmt.Sprintf("have at most %d items", *s.MaxItems),
+			Message: "have at most " + count(*s.MaxItems, "item"),
 		})
 	}
 	if s.Items != nil {
@@ -856,10 +879,10 @@ func (n *normalizer) scalarChecks(varName string, s *openapi.Schema, t *goType, 
 		}
 	case t.scalar == openapi.TypeString:
 		if s.MinLength != nil && *s.MinLength > 0 {
-			add(fmt.Sprintf("utf8.RuneCountInString(%%s) < %d", *s.MinLength), fmt.Sprintf("be at least %d characters long", *s.MinLength))
+			add(fmt.Sprintf("utf8.RuneCountInString(%%s) < %d", *s.MinLength), "be at least "+count(*s.MinLength, "character")+" long")
 		}
 		if s.MaxLength != nil {
-			add(fmt.Sprintf("utf8.RuneCountInString(%%s) > %d", *s.MaxLength), fmt.Sprintf("be at most %d characters long", *s.MaxLength))
+			add(fmt.Sprintf("utf8.RuneCountInString(%%s) > %d", *s.MaxLength), "be at most "+count(*s.MaxLength, "character")+" long")
 		}
 		if s.Pattern != "" {
 			if _, err := regexp.Compile(s.Pattern); err != nil {
@@ -894,10 +917,10 @@ func constraintText(s *openapi.Schema) string {
 		add("At most %s.", s.Maximum.Literal())
 	}
 	if s.MinLength != nil && *s.MinLength > 0 {
-		add("At least %d characters.", *s.MinLength)
+		add("At least %s.", count(*s.MinLength, "character"))
 	}
 	if s.MaxLength != nil {
-		add("At most %d characters.", *s.MaxLength)
+		add("At most %s.", count(*s.MaxLength, "character"))
 	}
 	if s.Pattern != "" {
 		add("Matches %s.", s.Pattern)
@@ -921,10 +944,10 @@ func constraintText(s *openapi.Schema) string {
 func listText(s *openapi.Schema) []string {
 	var parts []string
 	if s.MinItems != nil && *s.MinItems > 0 {
-		parts = append(parts, fmt.Sprintf("At least %d items.", *s.MinItems))
+		parts = append(parts, "At least "+count(*s.MinItems, "item")+".")
 	}
 	if s.MaxItems != nil {
-		parts = append(parts, fmt.Sprintf("At most %d items.", *s.MaxItems))
+		parts = append(parts, "At most "+count(*s.MaxItems, "item")+".")
 	}
 	if s.Items != nil {
 		if each := constraintText(s.Items); each != "" {
@@ -933,4 +956,13 @@ func listText(s *openapi.Schema) []string {
 	}
 
 	return parts
+}
+
+// count writes a number with its noun: 1 item, 3 items.
+func count(n int64, noun string) string {
+	if n == 1 {
+		return "1 " + noun
+	}
+
+	return fmt.Sprintf("%d %ss", n, noun)
 }

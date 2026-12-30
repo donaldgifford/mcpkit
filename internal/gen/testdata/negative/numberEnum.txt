@@ -1,0 +1,1 @@
+openapi.yaml:184:13: error: an enum of numbers is not supported in an input (selected by tool "tool_a")

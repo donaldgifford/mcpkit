@@ -1,0 +1,1 @@
+openapi.yaml:462:11: error: an object inlined in the contract declares properties and also allows additional ones, which a Go struct cannot carry (selected by tool "tool_a")

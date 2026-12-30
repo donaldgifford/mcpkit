@@ -1,0 +1,1 @@
+openapi.yaml:141:19: error: an input needs a type (selected by tool "tool_a")

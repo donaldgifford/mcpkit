@@ -1,0 +1,1 @@
+openapi.yaml:151:13: error: the pattern "(?<=a)b" is not valid in Go's regular expression syntax: error parsing regexp: invalid named capture: `(?<=a)b` (selected by tool "tool_a")

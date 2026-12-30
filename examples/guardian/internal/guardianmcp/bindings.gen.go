@@ -2,7 +2,7 @@
 //
 // Bindings: mcpkit.hcl
 // Contract: api/openapi.yaml (repo-guardian API 2.1.0)
-// mcpkit:checksum sha256:4171a5f9184e6cbab4590066e4b999de7a45c3cd95416f35188e1b89d753bcf7
+// mcpkit:checksum sha256:c04a3ec7b929baf4c2e296e54157569a61003313c396fc34180831ba6d8f0514
 
 // Package guardianmcp exposes selected operations of repo-guardian API
 // 2.1.0 as MCP tools.
@@ -40,23 +40,8 @@ type Service interface {
 type GetComplianceSummaryInput struct{}
 
 // GetComplianceSummaryOutput is the output of the tool
-// "get_compliance_summary".
-//
-// Fleet totals over the visible orgs.
-type GetComplianceSummaryOutput struct {
-	Compliance         Posture       `json:"compliance" jsonschema:"Compliance over a set of assignments, by posture bucket. Every assignment lands in exactly one bucket. 'assigned' counts every bucket but excluded and conflict; 'percent' is compliant over compliant plus non-compliant and 'coverage' measured (compliant, non-compliant, not applicable) over assigned, both floored to one decimal and null on an empty denominator."`
-	ControlsFailing    int64         `json:"controls_failing" jsonschema:"Controls with at least one result in the non-compliant bucket."`
-	Evaluated24h       int64         `json:"evaluated_24h" jsonschema:"Repositories evaluated in the last 24 hours."`
-	FindingAge         []AgeCount    `json:"finding_age" jsonschema:"Results in the non-compliant bucket by how long ago they last changed: every one of the six buckets (<1d, 1-7d, 7-30d, 30-90d, 90-180d, 180d+), youngest first. The counts sum to 'compliance.non_compliant'."`
-	LastEvaluatedAt    *time.Time    `json:"last_evaluated_at,omitempty"`
-	OpenPrs            int64         `json:"open_prs"`
-	OpenPrsByAge       []AgeCount    `json:"open_prs_by_age" jsonschema:"Open repo-guardian pull requests by how long ago they were opened: every one of the four buckets (<1d, 1-7d, 7-30d, 30d+), youngest first. The counts sum to 'open_prs'."`
-	Parked             int64         `json:"parked"`
-	ParkedByReason     []ReasonCount `json:"parked_by_reason" jsonschema:"Parked repositories by park reason, ordered by reason; a reason with none is absent."`
-	PolicyVersion      *string       `json:"policy_version,omitempty" jsonschema:"The active policy version; absent before one is activated."`
-	RemediationBacklog int64         `json:"remediation_backlog" jsonschema:"Outstanding remediations (reserved, open, recommended or failed) in the visible orgs."`
-	Tracked            int64         `json:"tracked" jsonschema:"Active repositories."`
-}
+// "get_compliance_summary": the contract's schema Summary.
+type GetComplianceSummaryOutput = Summary
 
 // ListRepositoryControlsInput is the input of the tool
 // "list_repository_controls".
@@ -75,12 +60,8 @@ func (input *ListRepositoryControlsInput) validate() error {
 }
 
 // ListRepositoryControlsOutput is the output of the tool
-// "list_repository_controls".
-//
-// A repository's assignments.
-type ListRepositoryControlsOutput struct {
-	Items []RepositoryControl `json:"items"`
-}
+// "list_repository_controls": the contract's schema RepositoryControlList.
+type ListRepositoryControlsOutput = RepositoryControlList
 
 // AgeCount is the contract's schema "AgeCount".
 //
@@ -211,6 +192,13 @@ type RepositoryControl struct {
 	Version         int64        `json:"version"`
 }
 
+// RepositoryControlList is the contract's schema "RepositoryControlList".
+//
+// A repository's assignments.
+type RepositoryControlList struct {
+	Items []RepositoryControl `json:"items"`
+}
+
 // RuleResult is the contract's schema "RuleResult".
 //
 // One rule's result.
@@ -219,4 +207,22 @@ type RuleResult struct {
 	Remediate bool           `json:"remediate"`
 	RuleID    string         `json:"rule_id"`
 	Status    string         `json:"status" jsonschema:"Open enum: pass, fail, error, unknown, not_applicable."`
+}
+
+// Summary is the contract's schema "Summary".
+//
+// Fleet totals over the visible orgs.
+type Summary struct {
+	Compliance         Posture       `json:"compliance" jsonschema:"Compliance over a set of assignments, by posture bucket. Every assignment lands in exactly one bucket. 'assigned' counts every bucket but excluded and conflict; 'percent' is compliant over compliant plus non-compliant and 'coverage' measured (compliant, non-compliant, not applicable) over assigned, both floored to one decimal and null on an empty denominator."`
+	ControlsFailing    int64         `json:"controls_failing" jsonschema:"Controls with at least one result in the non-compliant bucket."`
+	Evaluated24h       int64         `json:"evaluated_24h" jsonschema:"Repositories evaluated in the last 24 hours."`
+	FindingAge         []AgeCount    `json:"finding_age" jsonschema:"Results in the non-compliant bucket by how long ago they last changed: every one of the six buckets (<1d, 1-7d, 7-30d, 30-90d, 90-180d, 180d+), youngest first. The counts sum to 'compliance.non_compliant'."`
+	LastEvaluatedAt    *time.Time    `json:"last_evaluated_at,omitempty"`
+	OpenPrs            int64         `json:"open_prs"`
+	OpenPrsByAge       []AgeCount    `json:"open_prs_by_age" jsonschema:"Open repo-guardian pull requests by how long ago they were opened: every one of the four buckets (<1d, 1-7d, 7-30d, 30d+), youngest first. The counts sum to 'open_prs'."`
+	Parked             int64         `json:"parked"`
+	ParkedByReason     []ReasonCount `json:"parked_by_reason" jsonschema:"Parked repositories by park reason, ordered by reason; a reason with none is absent."`
+	PolicyVersion      *string       `json:"policy_version,omitempty" jsonschema:"The active policy version; absent before one is activated."`
+	RemediationBacklog int64         `json:"remediation_backlog" jsonschema:"Outstanding remediations (reserved, open, recommended or failed) in the visible orgs."`
+	Tracked            int64         `json:"tracked" jsonschema:"Active repositories."`
 }

@@ -27,9 +27,11 @@
 // held behind a pointer, so that an absent value is never confused with a
 // zero. A choice between objects (oneOf, anyOf) becomes an open
 // map[string]any that the host fills in, and a schema with no type becomes
-// any. Every other choice between schemas, allOf of more than one schema,
-// recursive schemas and objects that mix declared and additional
-// properties are rejected with the place they were found.
+// any. An untyped value that is optional is left out when it is null,
+// because any cannot tell the two apart. Every other choice between
+// schemas, allOf of more than one schema, recursive schemas and objects
+// that mix declared and additional properties are rejected with the place
+// they were found.
 //
 // The MCP SDK infers the schema a client is shown from the generated Go
 // types, and that schema cannot carry a bound, a length, a pattern or an

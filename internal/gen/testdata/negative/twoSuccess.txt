@@ -1,0 +1,1 @@
+openapi.yaml:29:9: error: operation "twoSuccess" has more than one successful response (200, 206): format 1 cannot choose between them (selected by tool "tool_a")

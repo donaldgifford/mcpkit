@@ -67,6 +67,10 @@ type Schema struct {
 	Default    string
 	HasDefault bool
 
+	// Broken is set when the schema could not be read and the reason
+	// was already reported. A caller should not report on it again.
+	Broken bool
+
 	// Unenforced are value constraints the reader does not model, such
 	// as multipleOf. They narrow what is valid without changing the
 	// shape.
@@ -146,7 +150,7 @@ func (d *Document) schemaUse(n *yaml.Node, depth int) (schema *Schema, descripti
 	if depth > maxSchemaDepth {
 		d.errorf(n, "schemas nest more than %d levels deep", maxSchemaDepth)
 
-		return &Schema{Pos: at(n)}, ""
+		return &Schema{Pos: at(n), Broken: true}, ""
 	}
 
 	ref := child(n, "$ref")
@@ -165,6 +169,8 @@ func (d *Document) schemaUse(n *yaml.Node, depth int) (schema *Schema, descripti
 		case "summary":
 		default:
 			d.errorf(f.name, "%q beside $ref is not supported: only a description may sit beside a reference", f.key)
+
+			return &Schema{Pos: at(n), Broken: true}, ""
 		}
 	}
 
@@ -175,7 +181,7 @@ func (d *Document) schemaUse(n *yaml.Node, depth int) (schema *Schema, descripti
 func (d *Document) component(ref *yaml.Node, chain int) *Schema {
 	name, target, ok := d.resolve(ref, sectionSchemas)
 	if !ok {
-		return &Schema{Pos: at(ref)}
+		return &Schema{Pos: at(ref), Broken: true}
 	}
 	if s, known := d.schemas[name]; known {
 		return s
@@ -187,7 +193,7 @@ func (d *Document) component(ref *yaml.Node, chain int) *Schema {
 		if chain >= maxRefDepth {
 			d.errorf(ref, "the reference chain from %q is more than %d long or refers to itself", name, maxRefDepth)
 
-			return &Schema{Pos: at(ref)}
+			return &Schema{Pos: at(ref), Broken: true}
 		}
 		s := d.component(next, chain+1)
 		d.schemas[name] = s
@@ -201,6 +207,7 @@ func (d *Document) component(ref *yaml.Node, chain int) *Schema {
 	d.schemas[name] = s
 	if child(target, "$ref") != nil {
 		d.errorf(target, "component %q mixes $ref with other keywords, which is not supported", name)
+		s.Broken = true
 
 		return s
 	}

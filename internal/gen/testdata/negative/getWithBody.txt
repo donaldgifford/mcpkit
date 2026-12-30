@@ -1,0 +1,1 @@
+openapi.yaml:19:9: error: operation "getWithBody" has a request body, which format 1 does not support (selected by tool "tool_a")
