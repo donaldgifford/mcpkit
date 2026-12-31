@@ -29,6 +29,8 @@ created: 2026-12-30
 <!--docz:summary:start-->
 ## Summary
 
+**Deferred by the owner on 2026-12-30.** No consumer needs an issuer of its own: Docz keeps the one it has, and the others can use an external identity provider with `oauth/resource`. No engine is chosen, none is added, and the Go floor does not move for this. The comparison below stands as the starting point if a consumer later needs its own login and consent. The status stays Proposed because nothing was accepted.
+
 Proposed: back the optional issuer with `github.com/luikyv/go-oidc`, behind an adapter that exports no engine type, once the module's Go floor is 1.27. Until then, add no engine to the module. No candidate meets the issuer contract as released today, so this ADR needs the owner's decision before the adapter is built.
 
 <!--docz:summary:end-->
@@ -57,7 +59,7 @@ Two constraints come from this repository. The engine becomes a dependency of th
 <!--docz:decision:start-->
 ## Decision
 
-Proposed, not accepted.
+Proposed, not accepted. Deferred: see the summary. The points below are the recommendation as it stood.
 
 1. Use `github.com/luikyv/go-oidc` as the engine of `oauth/issuer`.
 2. Do not add it until the module's Go floor is 1.27. It declares `go 1.27` and cannot be built by the pinned 1.26 toolchain. Raising the floor is a separate decision that needs the consumers checked.

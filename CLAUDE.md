@@ -19,13 +19,13 @@ generator reads format 1 binding files and writes typed bindings for selected
 GET operations; `examples/guardian`, `examples/boop` and `internal/gen/shapes`
 exercise it. `examples/lore` is handwritten tools under a host policy, and
 [INV-0006](docs/investigation/0006-consumer-compatibility-repo-guardian-boop-lore-spt-and-bros.md)
-reports what each consumer still needs. In Phase 3 the issuer adapter is
-deferred until the owner chooses an engine
+reports what each consumer still needs. In Phase 3 the owner deferred the issuer
+adapter because no consumer needs one
 ([ADR-0002](docs/adr/0002-oauth-engine-for-the-optional-issuer.md)), so
 `oauth/issuer` does not exist. In Phase 6 `workload/spiffe` verifies the
 X.509-SVID on a caller's TLS connection and `examples/lore` binds a grant to one
 workload, proven with a synthetic authority and a disposable local SPIRE and not
-on a cluster
+on a cluster; the owner deferred the cluster trial until a consumer needs it
 ([INV-0007](docs/investigation/0007-spiffe-workload-evidence-and-where-tls-terminates.md)).
 Writes are still off
 ([INV-0008](docs/investigation/0008-broker-and-authzd-integration-after-the-workload-proof.md)).

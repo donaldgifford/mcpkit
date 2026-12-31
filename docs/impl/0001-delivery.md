@@ -164,15 +164,15 @@ Read [runtime](../design/0001-runtime.md), [OAuth](../design/0002-oauth-oidc.md)
 #### Tasks
 
 - [x] Inventory Docz's client metadata, consent, token, refresh and revocation behavior. Compare maintained engines and record an ADR. Inventory from source in [INV-0005](../investigation/0005-docz-issuer-inventory-clients-consent-tokens-refresh-and.md); comparison in [ADR-0002](../adr/0002-oauth-engine-for-the-optional-issuer.md), which is Proposed and awaits the owner's decision.
-- [ ] Implement the optional issuer adapter against test storage and host login callbacks. Test redirect rules, S256, scope narrowing, code replay, revocation, rotation and concurrent redemption. **deferred - human required:** [ADR-0002](../adr/0002-oauth-engine-for-the-optional-issuer.md) is Proposed; the owner must choose the engine, and the recommended one needs the module's Go floor raised to 1.27.
-- [ ] Rehearse rollback with outstanding grants and retained signing keys. Require a security review before production issuance. **deferred - human required:** depends on the issuer adapter above, and the security review is a human step.
+- [ ] Implement the optional issuer adapter against test storage and host login callbacks. Test redirect rules, S256, scope narrowing, code replay, revocation, rotation and concurrent redemption. **deferred - human required:** the owner deferred the issuer on 2026-12-30 because no consumer needs one. Docz keeps its own, and the others can use an external identity provider with `oauth/resource`. Reopen when a consumer needs its own login and consent. [ADR-0002](../adr/0002-oauth-engine-for-the-optional-issuer.md) keeps the engine comparison and stays Proposed; its recommended engine would need the module's Go floor raised to 1.27.
+- [ ] Rehearse rollback with outstanding grants and retained signing keys. Require a security review before production issuance. **deferred - human required:** depends on the issuer adapter above, which the owner deferred, and the security review is a human step.
 
 <!--docz:tasks:end-->
 
 <!--docz:criteria:start-->
 #### Success Criteria
 
-- The browser fixture works across two instances with shared state. Not met: deferred with the adapter.
+- The browser fixture works across two instances with shared state. Not met: deferred with the adapter, by the owner's decision.
 - Do not block Phase 4 on an engine decision. Phase 4 proceeds.
 
 <!--docz:criteria:end-->
@@ -242,7 +242,7 @@ Read [generator](../design/0004-generator.md).
 <!--docz:criteria:start-->
 #### Success Criteria
 
-- Evidence identifies the actual requesting workload and loss of that evidence fails closed. **Met locally: synthetic, and live against a disposable SPIRE. Not on a cluster.** The handler and the audit name the workload whose key completed TLS with the host, for two workloads with one token. Loss fails closed three ways: a certificate that does not verify or has expired is answered 403; a caller with no certificate, or behind a proxy that terminates TLS, has no workload or the proxy's, and a grant bound to a workload denies it; and an error from the host's policy denies. A host that binds no grant to a workload serves callers without one, which is the host's choice. [INV-0007](../investigation/0007-spiffe-workload-evidence-and-where-tls-terminates.md) lists what is not verified, first of all the isolated Talos workload the design plans.
+- Evidence identifies the actual requesting workload and loss of that evidence fails closed. **Met locally: synthetic, and live against a disposable SPIRE. Not on a cluster.** The handler and the audit name the workload whose key completed TLS with the host, for two workloads with one token. Loss fails closed three ways: a certificate that does not verify or has expired is answered 403; a caller with no certificate, or behind a proxy that terminates TLS, has no workload or the proxy's, and a grant bound to a workload denies it; and an error from the host's policy denies. A host that binds no grant to a workload serves callers without one, which is the host's choice. [INV-0007](../investigation/0007-spiffe-workload-evidence-and-where-tls-terminates.md) lists what is not verified, first of all the isolated Talos workload the design plans. **Live testing on a cluster is deferred by the owner (2026-12-30):** no consumer uses workload evidence yet and there is no environment to test it in. The code ships as built; do not rely on it in a deployment until that trial is run.
 
 <!--docz:criteria:end-->
 <!--docz:phase:end-->
