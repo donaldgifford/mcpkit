@@ -1,7 +1,7 @@
 ---
 id: DESIGN-0002
 title: "OAuth resource protection and OIDC integration"
-status: Draft
+status: Approved
 author: Donald Gifford
 created: 2026-12-30
 ---

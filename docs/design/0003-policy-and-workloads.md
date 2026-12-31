@@ -1,7 +1,7 @@
 ---
 id: DESIGN-0003
 title: "Principal, policy and workload identity"
-status: Draft
+status: Approved
 author: Donald Gifford
 created: 2026-12-30
 ---

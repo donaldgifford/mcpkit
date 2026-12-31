@@ -1,7 +1,7 @@
 ---
 id: DESIGN-0005
 title: "Observability, compatibility and rollout"
-status: Draft
+status: Approved
 author: Donald Gifford
 created: 2026-12-30
 ---

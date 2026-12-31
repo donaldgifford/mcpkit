@@ -1,7 +1,7 @@
 ---
 id: IMPL-0001
 title: "MCPKit implementation order"
-status: Draft
+status: Paused
 author: Donald Gifford
 created: 2026-12-30
 ---

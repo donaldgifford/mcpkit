@@ -1,7 +1,7 @@
 ---
 id: ADR-0001
 title: "Keep the runtime and generator in one Go module"
-status: Proposed
+status: Accepted
 author: Donald Gifford
 created: 2026-12-30
 ---
