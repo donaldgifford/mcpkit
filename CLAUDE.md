@@ -141,6 +141,9 @@ These come from the handoff and the designs.
 
 Documents are managed with `docz` (config in `.docz.yaml`).
 
+- [docs/concepts.md](docs/concepts.md) defines the vocabulary and says which
+  ideas are MCP's and which are mcpkit's. It is a plain page, not a docz
+  document: update it when a term is added or changes meaning.
 - Create with `docz create <type> "<title>"`. Do not hand-number files.
 - Keep the `<!--docz:...-->` region markers and the TOC markers intact.
 - After editing, run `docz update` and then `docz validate`.
