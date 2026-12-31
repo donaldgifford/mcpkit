@@ -1,7 +1,7 @@
 ---
 id: INV-0006
 title: "Consumer compatibility: Repo Guardian, Boop, Lore, SPT and Bros"
-status: Open
+status: Concluded
 author: Donald Gifford
 created: 2026-12-30
 ---
@@ -51,7 +51,7 @@ Repo Guardian and Boop can generate read tools from their contracts. Lore needs 
 
 [RFC-0001](../rfc/0001-mcpkit.md) names six consumers. Phase 5 asks for a compatibility report before a release candidate is tagged, and for SPT's readiness and the Bros repository to be recorded before either integration is scoped.
 
-Every result here is from a fixture inside this repository. No consumer was changed, and none was called. The Docz comparison is in [INV-0003](0003-docz-shaped-fixture-sdk-direct-and-mcpkit-handlers-compared.md) and is not repeated.
+Runtime results come from local fixtures. The Bros follow-up on 2026-12-31 was a private source review only. No live consumer was called. The Docz comparison is in [INV-0003](0003-docz-shaped-fixture-sdk-direct-and-mcpkit-handlers-compared.md) and is not repeated.
 
 **Triggered by:** IMPL-0001 Phase 5
 
@@ -79,6 +79,7 @@ Every result here is from a fixture inside this repository. No consumer was chan
 | donaldgifford/boop | `0bee40ea778b052554d0a2c532ad307e4779451b` (contract and model excerpt) |
 | donaldgifford/lore | `217d5f2fde8f0abf6eaf50ab84777cda9bcf8164` (design reading only) |
 | donaldgifford/spt | `43f8bcb5ced6a853b5687dc1cbabd9956f24b437` (repository reading only) |
+| Bros | Private source review, 2026-12-31. No fixture or contract published. |
 | Evidence | Local tests with synthetic data, and source reading |
 
 <!--docz:environment:end-->
@@ -95,7 +96,7 @@ Every result here is from a fixture inside this repository. No consumer was chan
 | Boop | `examples/boop` | `listFindings` and `getRepositorySecurity` generated and served, with no generator change | A run inside Boop itself |
 | Lore | `examples/lore` | Read tools in a catalog per kind of caller, under a host policy | An effect for proposing, a grant in the audit, workload evidence |
 | SPT | none | Nothing to integrate yet | A contract and a running API |
-| Bros | none | Not found | The owner to name the repository |
+| Bros | none | Source located and reviewed privately | Test client interoperability separately from optional binding generation |
 
 ### Repo Guardian
 
@@ -143,9 +144,14 @@ The planned reads look like the shape the generator supports: GET, query paramet
 
 ### Bros
 
-Not found. No repository named `bros` is visible to the account this was run from, under `donaldgifford` or the `Brobotlabs` organization, which lists no repositories. The nearest names are `brobotlabs`, `hubot-brocount` and `hubot-broooo`, three CoffeeScript chat-bot repositories created in 2016. None is a service with an API. RFC-0001 already says the repository was unavailable during review.
+The owner identified the private project on 2026-12-31. A source review confirmed an existing API contract. Its location, schemas and operational details stay private. The discovery question is closed. Compatibility remains untested.
 
-Which repository "Bros" means is the owner's to say. Nothing was inventoried.
+There are two independent questions.
+
+- **As a client**, can Bros use a read tool served by mcpkit? Try one synthetic resource with an allowed request and a denied request. Record client and protocol versions and check that the denied call never reaches the handler. Generating bindings from the Bros API would tell us nothing about this direction.
+- **As a server**, if there is demand for one, can a selected read operation use the generator? Run that check in the private project and compare the result with its host types. Keep writes out of this check.
+
+Neither trial ran in this investigation. No new runtime or generator requirement follows from locating the project.
 
 ### Clients
 
@@ -156,16 +162,14 @@ Only the SDK's own client was run. No other client, by name or version, has been
 <!--docz:conclusion:start-->
 ## Conclusion
 
-**Answer:** No, not every one. Repo Guardian and Boop can generate and serve read tools from their contracts as they are today, and a host that already has models keeps them behind a small adapter. Lore's read catalogs work under a host policy, and its proposals and writes wait on the runtime. SPT has nothing to integrate yet. Bros could not be identified.
-
-This document stays Open until the Bros repository is named.
+**Answer:** No, not every one. Repo Guardian and Boop can generate and serve read tools from their contracts as they are today, and a host that already has models keeps them behind a small adapter. Lore's read catalogs work under a host policy, and its proposals and writes wait on the runtime. SPT has nothing to integrate yet. The owner identified Bros privately. The inventory is complete for this phase. Bros has no tested client or server result.
 
 <!--docz:conclusion:end-->
 
 <!--docz:recommendation:start-->
 ## Recommendation
 
-- Before a candidate is tagged, the owner names the Bros repository, or drops it from RFC-0001.
+- Start with a private client trial for Bros when the first use case is selected. Report only synthetic, shareable evidence here.
 - Revisit SPT when its repository has an OpenAPI document and the `runs` operations are implemented. Its own Phase 3 plan covers the API.
 - Decide whether a proposing effect belongs in the runtime before Lore is scoped. DESIGN-0003 ties any mutation to a durable intent record, and Phase 6 keeps writes off.
 - Consider carrying the grant into the audit event when the verifier can supply one.
