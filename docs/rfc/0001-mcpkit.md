@@ -1,7 +1,7 @@
 ---
 id: RFC-0001
 title: "MCPKit"
-status: Draft
+status: Accepted
 author: Donald Gifford
 created: 2026-12-30
 ---

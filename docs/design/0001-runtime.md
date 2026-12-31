@@ -1,7 +1,7 @@
 ---
 id: DESIGN-0001
 title: "Embedded runtime and application boundaries"
-status: Draft
+status: Implemented
 author: Donald Gifford
 created: 2026-12-30
 ---

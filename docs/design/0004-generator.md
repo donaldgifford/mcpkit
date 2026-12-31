@@ -1,7 +1,7 @@
 ---
 id: DESIGN-0004
 title: "Typed binding generator"
-status: Draft
+status: Implemented
 author: Donald Gifford
 created: 2026-12-30
 ---
