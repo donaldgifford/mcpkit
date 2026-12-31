@@ -15,6 +15,20 @@ generates typed tool bindings from an OpenAPI contract.
 > cannot write, and nothing has been verified against a production identity
 > provider, a real MCP client or a cluster.
 
+## Install
+
+```bash
+go get github.com/donaldgifford/mcpkit@latest
+go get -tool github.com/donaldgifford/mcpkit/cmd/mcpkit@latest
+```
+
+The first adds the library. The second pins the generator as a tool of your
+module, at the same version, so `go tool mcpkit` runs the release the bindings
+were written for. Versions are `v0`: the API can change between minor versions.
+The module needs Go 1.26 or later. Each
+[release](https://github.com/donaldgifford/mcpkit/releases) also has the CLI as
+an archive with checksums and an SBOM.
+
 ## Try it
 
 ```bash

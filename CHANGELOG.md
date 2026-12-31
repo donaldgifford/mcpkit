@@ -34,6 +34,7 @@ this project adheres to [Semantic Versioning](https://semver.org/).
 - Record workload evidence as built and close Phase 6
 - Defer the issuer adapter and the cluster trial of workload evidence
 - Set document statuses after IMPL-0001
+- Say how to install the library and the generator
 
 ### Testing
 
