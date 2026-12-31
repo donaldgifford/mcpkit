@@ -1,0 +1,1 @@
+openapi.yaml:48:13: error: the 200 response of operation "textOnly" is text/plain: a tool result must be JSON (selected by tool "tool_a")

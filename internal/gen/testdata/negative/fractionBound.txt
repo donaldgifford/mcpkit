@@ -1,0 +1,1 @@
+openapi.yaml:173:13: error: the bound 0.5 of an integer is not a whole number (selected by tool "tool_a")

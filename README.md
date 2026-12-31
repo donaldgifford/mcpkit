@@ -4,8 +4,63 @@ An embeddable [Model Context Protocol](https://modelcontextprotocol.io) runtime
 for Go services, with reusable OAuth resource protection and a CLI that
 generates typed tool bindings from an OpenAPI contract.
 
-> **Status:** proposal. The design documents below are drafts and no runtime
-> code exists yet.
+> **Status:** early. The runtime and OAuth resource protection exist for
+> read-only tools and resources, with optional Prometheus and OpenTelemetry
+> observers. They are exercised by examples with synthetic data and by a trial
+> against a disposable local Keycloak. The generator writes bindings for
+> selected read-only GET operations and is exercised on a copy of one real
+> contract. An optional verifier puts the workload behind a request on the
+> caller, from its X.509-SVID, and is exercised with a disposable local SPIRE.
+> The API is provisional, the optional issuer integration is not built, tools
+> cannot write, and nothing has been verified against a production identity
+> provider, a real MCP client or a cluster.
+
+## Try it
+
+```bash
+go run ./examples/readers/cmd/readers
+```
+
+This starts two MCP resources and a disposable issuer in one process, makes the
+calls a client would make, and prints which were served and which were refused.
+[`examples/readers`](examples/readers) is the code behind it and the place to
+see the API in use. [`examples/doczshape`](examples/doczshape) shows a host
+moving from the SDK to mcpkit while keeping its own token verification.
+[`examples/lore`](examples/lore) gives a person's agent and a service agent
+different catalogs under the host's own policy.
+
+## Generate bindings
+
+```bash
+go run ./cmd/mcpkit validate examples/guardian/mcpkit.hcl
+go run ./cmd/mcpkit generate examples/guardian/mcpkit.hcl
+go run ./cmd/mcpkit check examples/guardian/mcpkit.hcl
+```
+
+A binding file names an OpenAPI 3.1 contract and the operations to expose as
+tools. `generate` writes a `Service` interface for the host to implement, a
+`Register` function and a contract test. `check` exits 1 when the committed
+output is out of date or was edited by hand. An operation the binding file does
+not select produces nothing. [`examples/guardian`](examples/guardian) is a host
+built on generated bindings, [`examples/boop`](examples/boop) is one that keeps
+the models it already generates from the same contract, and `internal/gen`'s
+package documentation lists the contract shapes format 1 accepts.
+
+## Workload evidence
+
+```bash
+just spire-trial   # needs Docker
+```
+
+A host that gives [`workload/spiffe`](workload/spiffe) the trust bundles it
+accepts gets the caller's verified SPIFFE ID on the principal and in the audit,
+taken from the certificate on the TLS connection and from nothing else. Its own
+policy can then bind a grant to one workload, as
+[`examples/lore`](examples/lore) does: the same token from any other workload is
+denied. The workload is whoever completed TLS with the host, so behind a proxy
+that terminates TLS it is the proxy.
+[INV-0007](docs/investigation/0007-spiffe-workload-evidence-and-where-tls-terminates.md)
+has the results and what is not verified.
 
 ## What it will provide
 
@@ -15,6 +70,8 @@ generates typed tool bindings from an OpenAPI contract.
 - **OAuth resource protection** — protected resource metadata, Bearer challenges
   and access-token verification, with an optional issuer integration for hosts
   that need browser login and consent.
+- **Workload evidence** (`workload/spiffe`) — optional verification of the
+  caller's X.509-SVID, for hosts whose policy binds a grant to a workload.
 - **Generator** (`cmd/mcpkit`) — `validate`, `generate` and `check` for
   explicit, typed Go registrations selected from an OpenAPI document.
 

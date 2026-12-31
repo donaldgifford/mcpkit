@@ -57,6 +57,7 @@ Keep mcp-go-gen as design history. No runtime import, fork synchronization, CLI 
 | oauth/resource | Metadata, challenge, token verification | No login UI or issuer database |
 | oauth/issuer | Optional authorization server integration | Host-supplied persistence and consent |
 | telemetry and mcptest | Optional observers and test clients | No global registration on import |
+| workload/spiffe | Optional verification of a TLS peer's X.509-SVID | The only package that links go-spiffe, and it does not link gRPC |
 | cmd/mcpkit and internal/gen | CLI, HCL, operation selection, emission | Never imported by the runtime |
 | examples | Small compilable consumers | Exercise public APIs only |
 
@@ -80,7 +81,7 @@ Generated Go imports public packages. Host code supplies implementations. Keep a
 ### Negative
 
 - Upgrade the CLI and library together in generated consumers.
-- A single module still shares dependency version selection and Go version constraints.
+- A single module still shares dependency version selection and Go version constraints. Adding go-spiffe for `workload/spiffe` in Phase 6 showed it: every consumer's minimum versions of several `golang.org/x` modules and of protobuf rose, and gRPC entered the module graph, although only a host that imports the Workload API client links it. [INV-0007](../investigation/0007-spiffe-workload-evidence-and-where-tls-terminates.md) lists the changes.
 - Breaking the public Go API requires a major version.
 - A new input format requires explicit migration instructions.
 

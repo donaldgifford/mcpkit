@@ -23,6 +23,8 @@ created: 2026-12-30
   - [Failure contract](#failure-contract)
 - [API / Interface Changes](#api--interface-changes)
   - [Proposed Go API](#proposed-go-api)
+  - [As built in Phase 1](#as-built-in-phase-1)
+  - [As built in Phase 2](#as-built-in-phase-2)
 - [Data Model](#data-model)
 - [Testing Strategy](#testing-strategy)
 - [Migration / Rollout Plan](#migration--rollout-plan)
@@ -116,7 +118,7 @@ Handle scope failures at the HTTP authorization boundary as described in [DESIGN
 
 ### Proposed Go API
 
-This is a design sketch. Compile the first example against the selected SDK before freezing the public types.
+This matches what `examples/readers` compiles against after IMPL-0001 Phase 1. It stays provisional until a second consumer uses it.
 
 ```go
 type Tool struct {
@@ -124,13 +126,39 @@ type Tool struct {
     Effect Effect
 }
 
-type Handler[I, O any] func(context.Context, I) (O, error)
+type ToolHandler[I, O any] func(context.Context, I) (O, error)
 
-func AddTool[I, O any](r *Registry, t Tool, fn Handler[I, O]) error
-func NewHTTP(r *Registry, cfg HTTPConfig) (*Endpoints, error)
+func NewRegistry(opts *RegistryOptions) (*Registry, error)
+func AddTool[I, O any](r *Registry, t *Tool, fn ToolHandler[I, O]) error
+func (r *Registry) AddResourceTemplate(t *ResourceTemplate, fn ResourceHandler) error
+func NewHTTP(r *Registry, cfg *HTTPConfig) (*Endpoints, error)
 ```
 
+
 Use a free function for generic registration. Keep SDK types at the adapter boundary. Endpoints provides the protected MCP handler and public metadata handlers separately. Mount them on the host mux. A constructor must reject missing verification, ambiguous audiences, duplicate names, unknown permissions, nil handlers and unsupported effects. The zero value of Effect is invalid. Freeze before serving and reject late registration. No write effect is enabled in the first release.
+
+### As built in Phase 1
+
+The first implementation differs from the failure contract in three places. Each is the SDK's behavior at the pinned version, recorded in [INV-0001](../investigation/0001-phase-0-baseline-toolchain-sdk-and-reference-revisions.md), and each still makes zero backend calls.
+
+- Malformed arguments for a known tool come back as a tool error result, not a protocol error. An unknown tool is a protocol error. Policy runs before the SDK validates arguments, so a caller with no grant sees a denial and learns nothing about the input schema.
+- A resource read has no tool-error channel. A denied, hidden, missing or failed read all return the SDK's resource-not-found error. Only the audit event tells them apart.
+- Only protocol revision 2026-07-28 is served. A request that names no revision is refused with 400.
+
+`HTTPConfig.AllowedHosts` is required. The host check covers the MCP endpoint and the metadata handlers, so two resources can share a listener. A request with an `Origin` header is refused unless the origin is listed.
+
+The verified principal can be bound to a request only by code inside this module. A host supplies an `identity.Authorizer` and reads the principal with `identity.FromContext`.
+
+### As built in Phase 2
+
+- Budgets are injected. `HTTPConfig.PreAuthLimiter` runs before the credential check and `HTTPConfig.PrincipalLimiter` after it, with the verified principal in the request context. A refused request is answered 429, with `Retry-After` when the limiter gives a wait, and reaches neither the SDK nor a handler. MCPKit ships no limiter of its own.
+- A handler reports failure with `NotFound`, `Invalid` or `Unavailable`. Anything else is an opaque failure with the audit event ID.
+- An operation limited to caller kinds is registered on a separate SDK server per kind, so no listing is filtered per request. Listings are then private and immediately stale. A catalog with no such operation carries `RegistryOptions.CatalogTTL` and may be cached by anyone. Resource contents are always private and immediately stale.
+- One `Observer` hook receives each stage of a request. `telemetry/prom` and `telemetry/oteltrace` implement it. The root package links neither library.
+- A tool has a title, read-only and idempotent hints set from its effect, and an optional closed-world hint. An output may supply its own text block with `ResultTexter`.
+- `resource.Config.Verifier` puts a host's own token verification behind the challenge, the metadata and the scope gate.
+
+Response size limits are not built.
 
 <!--docz:api-changes:end-->
 
@@ -156,6 +184,8 @@ The failure contract above is the test surface for this design: each row needs a
 Preserve list_repos, list_docs, get_doc, search_docs, get_impl_progress and get_page. Compare text and structured output against the existing DTOs. Exercise docz:// resource reads for each built-in type and the generic template. Preserve search-unavailable behavior. The existing one-hour discovery hint is appropriate only for a fixed catalog. Use zero freshness for caller-dependent listings and document reads until cache isolation is proven.
 
 Retain the host switch MCP_ENABLED. Compare route behavior with it off, with the old handler and with the new handler. Use a startup choice between implementations and a single route. Roll back by selecting the old handler while retaining the same issuer, audience, keys and state.
+
+`examples/doczshape` does this against a reconstruction of Docz written from its source. [INV-0003](../investigation/0003-docz-shaped-fixture-sdk-direct-and-mcpkit-handlers-compared.md) lists what matched, the intended differences and what was not compared. A comparison with a running Docz is still to do.
 
 <!--docz:rollout:end-->
 

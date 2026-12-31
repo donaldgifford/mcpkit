@@ -1,0 +1,1 @@
+openapi.yaml:215:11: error: the name "9lives" cannot be made into a Go field name (selected by tool "tool_a")

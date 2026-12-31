@@ -21,6 +21,8 @@ created: 2026-12-30
 - [Detailed Design](#detailed-design)
   - [Lore example](#lore-example)
   - [Proxy termination](#proxy-termination)
+  - [As built in Phase 5](#as-built-in-phase-5)
+  - [As built in Phase 6](#as-built-in-phase-6)
 - [API / Interface Changes](#api--interface-changes)
   - [Contracts](#contracts)
 - [Data Model](#data-model)
@@ -90,6 +92,29 @@ A proposal is a separate operation. Persist actor, target repository, pull reque
 ### Proxy termination
 
 For proxy termination, accept identity evidence only through an authenticated, explicitly trusted hop that strips external identity headers and binds evidence to the request. Otherwise disable workload-required operations. Never treat a SPIFFE URI in a request argument as evidence. A JWT-SVID requires a separate verifier and audience contract. It does not automatically qualify as an MCP OAuth token.
+
+### As built in Phase 5
+
+`examples/lore` is this section's Lore example as a fixture, without workload evidence. It found four things the runtime does not do yet. They are described in [INV-0006](../investigation/0006-consumer-compatibility-repo-guardian-boop-lore-spt-and-bros.md).
+
+- Only a read can be registered, so proposing is not a tool. The fixture answers the table above through a read that performs nothing.
+- A tool call reaches the authorizer without its target or tenant, so the handler applies the repository scope.
+- The verifier does not set a grant on the principal, and the audit event has no field for one.
+- A catalog is per kind of caller, not per agent.
+
+### As built in Phase 6
+
+Step 2 of the workload roadmap and the binding of step 3 are built and proven locally. [INV-0007](../investigation/0007-spiffe-workload-evidence-and-where-tls-terminates.md) has the results.
+
+- `workload/spiffe` verifies the X.509-SVID a peer presented, with go-spiffe, against the bundles the host accepts. `oauth/resource` asks it on every request, after the token verifies, and puts the result on the principal. It is given the TLS connection state and nothing else.
+- A certificate that does not verify is refused with 403. A caller with none has no workload, and requiring one is the host's policy.
+- The proxy rule above is implemented as its strict half. The host sees whoever terminated TLS with it. Evidence through a trusted hop is not implemented, so behind a terminating proxy a host leaves the verifier unset and denies what needs a workload.
+- `examples/lore` binds a service agent's grant to one SPIFFE ID, matched exactly. The same token from another workload fails. Expiry, revocation, rotation and rebinding are tested.
+- A replaced SVID stays good until it expires. Rotation is not revocation.
+- The pilot was a disposable SPIRE in local Docker with workloads told apart by user ID. The isolated Talos workload, the Kubernetes attestor and a real mesh or ingress hop are not verified.
+- A grant service is not built. The grant in `examples/lore` is a fixture in memory. It binds client, workload, a ceiling of tools and an expiry, and not a resource or a delegating person.
+
+Step 4 was evaluated and not built. [INV-0008](../investigation/0008-broker-and-authzd-integration-after-the-workload-proof.md) has the reasons.
 
 <!--docz:detailed-design:end-->
 
@@ -162,8 +187,8 @@ flowchart TD
 <!--docz:open-questions:start-->
 ## Open Questions
 
-- Which identity survives a mesh or ingress hop in the pilot environment, and where does TLS terminate?
-- Are the broker and authzd integrations worth adding once the workload proof exists?
+- Which identity survives a mesh or ingress hop in the pilot environment, and where does TLS terminate? Answered for the general case in [INV-0007](../investigation/0007-spiffe-workload-evidence-and-where-tls-terminates.md): the identity of whoever terminates TLS with the host, so the client's survives TCP passthrough and nothing else. Still open for the pilot environment itself, which was not used.
+- Are the broker and authzd integrations worth adding once the workload proof exists? Not yet, by [INV-0008](../investigation/0008-broker-and-authzd-integration-after-the-workload-proof.md). The owner decides.
 
 <!--docz:open-questions:end-->
 

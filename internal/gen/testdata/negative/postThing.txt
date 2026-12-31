@@ -1,0 +1,1 @@
+openapi.yaml:12:7: error: operation "postThing" is POST /post: format 1 binds GET operations only (selected by tool "tool_a")

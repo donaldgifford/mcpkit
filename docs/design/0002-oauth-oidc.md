@@ -176,9 +176,9 @@ Keep resource-server and issuer upgrades independently reversible. Verify old to
 ## Open Questions
 
 - Which issuer is the first production issuer?
-- Which maintained OAuth engine backs the optional issuer? This needs an ADR before production use.
-- Does Keycloak honor resource indicators, supply the required audience, and support the selected client's discovery and registration behavior?
-- Which Docz client metadata flows must be preserved before existing clients can switch issuers?
+- Which maintained OAuth engine backs the optional issuer? This needs an ADR before production use. [ADR-0002](../adr/0002-oauth-engine-for-the-optional-issuer.md) compares four and is Proposed.
+- ~~Does Keycloak honor resource indicators, supply the required audience, and support the selected client's discovery and registration behavior?~~ Answered for Keycloak 26.7.3 by [INV-0004](../investigation/0004-keycloak-trial-service-credentials-interactive-authorization.md): the audience comes from a scope's audience mapper, the `resource` parameter is ignored, registration without credentials is refused and client ID metadata documents are not supported. Whether any of that is acceptable for the first production issuer is still open.
+- Which Docz client metadata flows must be preserved before existing clients can switch issuers? [INV-0005](../investigation/0005-docz-issuer-inventory-clients-consent-tokens-refresh-and.md) lists five behaviors from source: client ID metadata documents, the required `resource`, `iss` on the response, public clients with S256, and rotating refresh with reuse detection. Which clients depend on them is still unknown.
 
 <!--docz:open-questions:end-->
 

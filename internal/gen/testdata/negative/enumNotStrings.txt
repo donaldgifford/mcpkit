@@ -1,0 +1,1 @@
+openapi.yaml:488:11: error: an enum inlined in the contract lists 2, which is not a string (selected by tool "tool_a")

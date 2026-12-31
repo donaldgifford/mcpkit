@@ -1,0 +1,1 @@
+openapi.yaml:95:11: error: parameter "If-None-Match" is in the header, which is not supported: only path and query parameters become tool inputs (selected by tool "tool_a")

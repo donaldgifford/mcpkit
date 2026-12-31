@@ -1,0 +1,1 @@
+openapi.yaml:477:11: error: the schema keyword "nullable" is OpenAPI 3.0: in 3.1, write the type as a list that includes "null" (selected by tool "tool_a")

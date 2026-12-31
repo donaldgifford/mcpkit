@@ -14,6 +14,8 @@ bin_dir           := build_dir + "/bin"
 coverage_out      := "coverage.out"
 allowed_licenses  := "Apache-2.0,MIT,BSD-2-Clause,BSD-3-Clause,ISC,MPL-2.0"
 goimports_local   := "github.com/" + project_owner
+# Binding files whose generated output is committed.
+binding_files     := "examples/boop/mcpkit.hcl examples/guardian/mcpkit.hcl internal/gen/shapes/mcpkit.hcl"
 
 # Version info derived from git; falls back to dev when not in a repo or tag-less.
 commit_hash := `git rev-parse --short HEAD 2>/dev/null || echo unknown`
@@ -38,6 +40,11 @@ build-cli:
     @go build -ldflags "-X main.version={{ version }} -X main.commit={{ commit_hash }} -X main.date={{ build_date }}" \
         -o {{ bin_dir }}/{{ project_name }} ./cmd/{{ project_name }}
     @echo "✓ CLI built"
+
+# Regenerate the committed bindings from their contracts
+[group('build')]
+generate:
+    @for f in {{ binding_files }}; do go run ./cmd/{{ project_name }} generate "$f" || exit 1; done
 
 # Remove build artifacts and the Go build cache
 [group('build')]
@@ -131,6 +138,26 @@ docs-validate:
 diff-check:
     @git diff --check
 
+# Check the package dependency rules from ADR-0001
+[group('lint')]
+deps-check:
+    @./scripts/deps-check.sh
+
+# Check that the committed bindings are what the generator writes today
+[group('lint')]
+generate-check:
+    @for f in {{ binding_files }}; do go run ./cmd/{{ project_name }} check "$f" || exit 1; done
+
+# Run the live Keycloak trial against a disposable local container (needs docker)
+[group('test')]
+keycloak-trial:
+    @./scripts/keycloak-trial.sh
+
+# Run the live workload trial against a disposable local SPIRE (needs docker)
+[group('test')]
+spire-trial:
+    @./scripts/spire-trial.sh
+
 # Format code with gofmt + goimports
 [group('lint')]
 fmt:
@@ -166,12 +193,12 @@ release-local:
 
 # ─── Composite gates ────────────────────────────────────────────────
 
-# Pre-commit gate: vet + lint + test + whitespace check
+# Pre-commit gate: vet + lint + dependency rules + generated bindings + test + whitespace check
 [group('gate')]
-check: vet lint test diff-check
+check: vet lint deps-check generate-check test diff-check
     @echo "✓ Pre-commit checks passed"
 
-# Full CI gate: vet + lint + test + build + license-check + docs
+# Full CI gate: vet + lint + dependency rules + generated bindings + test + build + license-check + docs
 [group('gate')]
-ci: vet lint test build license-check docs-validate
+ci: vet lint deps-check generate-check test build license-check docs-validate
     @echo "✓ CI pipeline complete"

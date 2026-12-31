@@ -1,0 +1,1 @@
+openapi.yaml:448:11: error: "maxProperties" beside $ref is not supported: only a description may sit beside a reference

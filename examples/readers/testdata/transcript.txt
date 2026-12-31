@@ -1,0 +1,22 @@
+Two read-only MCP resources that trust one issuer. All data is synthetic.
+
+docs.example.test
+  no token                                                 401, metadata at https://docs.example.test/.well-known/oauth-protected-resource/mcp
+  reader-a: get_document alpha/runbook                     ok: Alpha runbook
+  reader-a: get_document beta/design                       not found
+  reader-a: read docs://alpha/runbook                      ok: 63 bytes of text/markdown
+  reader-a: read docs://beta/design                        not found
+  reader-b: get_document beta/design                       ok: Beta design
+  reader-a's ID token                                      401 invalid_token
+  reader-a without docs:read                               403 insufficient_scope
+
+guardian.example.test
+  reader-a's Docs token                                    401 invalid_token
+  auditor-a: get_summary                                   ok: [alpha] 3 passing, 1 failing
+  auditor-b: get_summary                                   ok: [beta gamma] 7 passing, 2 failing
+  auditor-a: list_findings alpha                           permission denied
+  auditor-a with compliance:findings: list_findings alpha  ok: [branch-protection]
+  auditor-a with compliance:findings: list_findings beta   not found
+
+audit: 10 calls dispatched, 1 denied by policy
+storage: 5 document reads, 4 control reads

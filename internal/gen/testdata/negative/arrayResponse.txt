@@ -1,0 +1,1 @@
+openapi.yaml:78:17: error: the response of operation "arrayResponse" is not a JSON object with declared properties, which a tool result must be (selected by tool "tool_a")

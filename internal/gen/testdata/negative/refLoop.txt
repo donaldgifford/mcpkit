@@ -1,0 +1,1 @@
+openapi.yaml:441:19: error: the reference chain from "LoopA" is more than 32 long or refers to itself

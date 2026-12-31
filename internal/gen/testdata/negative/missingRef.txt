@@ -1,0 +1,1 @@
+openapi.yaml:439:22: error: reference "#/components/schemas/NotThere" does not resolve: there is no such component

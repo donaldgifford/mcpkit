@@ -1,0 +1,1 @@
+openapi.yaml:195:13: error: the integer format "uint8" is not supported (selected by tool "tool_a")

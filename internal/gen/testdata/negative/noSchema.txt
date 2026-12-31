@@ -1,0 +1,1 @@
+openapi.yaml:68:13: error: the 200 response of operation "noSchema" has no schema (selected by tool "tool_a")

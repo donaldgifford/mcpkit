@@ -1,0 +1,1 @@
+openapi.yaml:511:9: error: the name "first name" cannot be written in a Go struct tag (selected by tool "tool_a")

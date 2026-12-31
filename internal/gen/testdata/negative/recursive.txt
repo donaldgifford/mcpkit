@@ -1,0 +1,1 @@
+openapi.yaml:426:7: error: the contract's schema "Node" contains itself, which is not supported: the MCP SDK cannot describe a recursive type (selected by tool "tool_a")

@@ -1,0 +1,1 @@
+openapi.yaml:227:7: error: operationId "duplicated" is not unique: GET /dup-a (line 222), GET /dup-b (line 227)

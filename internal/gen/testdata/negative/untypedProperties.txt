@@ -1,0 +1,1 @@
+openapi.yaml:482:11: error: a schema with properties, items or an enum needs a type (selected by tool "tool_a")

@@ -92,6 +92,8 @@ Keep subject IDs, repository names, raw URLs, session IDs and error strings out 
 
 This design adds the mcptest package, with a disposable issuer, an in-process HTTPS resource and test clients, and the metric names in the instrumentation table. No signatures are designed yet.
 
+As built in Phase 2, the four metrics are in `telemetry/prom` under the names in the table, and `telemetry/oteltrace` records one span per stage: HTTP, dispatch, authorize and handler. Both are tested against one request scenario that plants sentinel text and checks none of it appears in a label, an attribute or an audit event.
+
 <!--docz:api-changes:end-->
 
 <!--docz:data-model:start-->

@@ -1,0 +1,1 @@
+openapi.yaml:453:11: error: allOf is supported only with a single schema and no other keywords beside it (selected by tool "tool_a")

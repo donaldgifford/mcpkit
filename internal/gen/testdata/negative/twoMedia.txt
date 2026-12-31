@@ -1,0 +1,1 @@
+openapi.yaml:59:13: error: the 200 response of operation "twoMedia" has more than one representation (application/json, text/csv): format 1 cannot choose between them (selected by tool "tool_a")
