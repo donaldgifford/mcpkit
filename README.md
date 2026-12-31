@@ -93,6 +93,8 @@ The library and the CLI ship from one Go module at one version.
 
 ## Documentation
 
+- [Concepts](docs/concepts.md) — the vocabulary, and which parts are MCP's and
+  which are mcpkit's
 - [RFC-0001](docs/rfc/0001-mcpkit.md) — problem, first demonstration and scope
 - [ADR-0001](docs/adr/0001-repository-and-sdk.md) — one module, official SDK,
   package boundaries
