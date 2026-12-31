@@ -180,7 +180,7 @@ changelog:
 # a directory's README.md is that directory's page, and docz documents
 # keep their id-addressed route.
 api:
-  enabled: false
+  enabled: true
   # Optional; defaults to <docs_dir>/index.md.
   landing_page: ""
   # Path prefixes under docs_dir that are never published, e.g.

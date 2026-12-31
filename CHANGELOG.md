@@ -9,6 +9,10 @@ this project adheres to [Semantic Versioning](https://semver.org/).
 
 - Add a concepts page that separates MCP's ideas from mcpkit's
 
+### Miscellaneous Tasks
+
+- *(docz)* Enable the API surface for this repository
+
 ## [0.1.0] - 2026-12-31
 
 ### Features
